@@ -129,6 +129,17 @@ if ! nvidia-smi &>/dev/null; then
     exit 1
 fi
 
+# The robot models are the flexiv_sim_assets submodule at assets/. Fetch them on
+# the host, since the container mounts the workspace read-only.
+if [ ! -d "$WS_DIR/assets/usd" ] && command -v git &>/dev/null \
+        && git -C "$WS_DIR" rev-parse --is-inside-work-tree &>/dev/null; then
+    echo "Fetching the robot models (the assets/ submodule)..."
+    git -C "$WS_DIR" submodule update --init assets
+fi
+if [ ! -d "$WS_DIR/assets/usd" ]; then
+    echo "WARNING: $WS_DIR/assets/ has no robot models. See \"Workspace setup\" in README.md." >&2
+fi
+
 if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "A container named '$CONTAINER_NAME' already exists. Remove it first:" >&2
     echo "  docker rm -f $CONTAINER_NAME" >&2

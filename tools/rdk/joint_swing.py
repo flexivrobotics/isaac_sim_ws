@@ -8,8 +8,8 @@
 # Based on the RDK example intermediate1_non_realtime_joint_position_control.py,
 # but uses primitive execution instead of streamed joint position commands.
 #
-# Needs a flexivrdk with multi-arm support (tested with 2.2). Enable Remote Mode in
-# Elements Studio first, then run, e.g.
+# Needs flexivrdk 2.1, the RDK release line of Elements Studio v3E.1. Enable Remote
+# Mode in Elements Studio first, then run, e.g.
 #   python3 joint_swing.py "Enlight LL-123456" --amplitude 6 --cycles 3
 
 import sys
@@ -17,7 +17,7 @@ import time
 import math
 import argparse
 import logging
-import flexivrdk  # pip install "flexivrdk==2.2.*", the RDK release line of Elements Studio v3E.2
+import flexivrdk  # pip install "flexivrdk==2.1.*", the RDK release line of Elements Studio v3E.1
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [Example] [%(levelname)s] %(message)s")
 logger = logging.getLogger()
@@ -55,6 +55,17 @@ def wait_until_settled(robot, groups, timeout=15.0):
     raise RuntimeError("Timed out waiting for the arms to settle")
 
 
+def move_j(robot, groups, targets_deg, keep_ext_axes):
+    """MoveJ every arm to its target at once, each arm on its own joint group. With
+    keep_ext_axes, the arms' primitives leave the external axes where they are."""
+    args = {}
+    for g in groups:
+        args[g] = flexivrdk.PrimitiveArgs("MoveJ", {"target": flexivrdk.JPos(targets_deg[g], [0.0] * 6)})
+        if keep_ext_axes:
+            args[g].external_axis_control = False
+    robot.ExecutePrimitive(args)
+
+
 def main():
     argparser = argparse.ArgumentParser()
     argparser.add_argument("robot_sn", help="Serial number of the robot, e.g. Enlight LL-123456")
@@ -82,11 +93,17 @@ def main():
     groups = list(robot.info().single_arm_groups)
     logger.info(f"Arms: {[g.name for g in groups]}")
 
+    # The arms of a robot with external axes, e.g. a MICO's waist, would both command the axes, so
+    # their primitives leave the axes where they are. Home would move them too, so skip it and
+    # swing around the current pose.
+    keep_ext_axes = robot.info().DoF.get(flexivrdk.JointGroup.EXT_AXIS, 0) > 0
+
     robot.SwitchMode(flexivrdk.Mode.NRT_PRIMITIVE_EXECUTION)
-    logger.info("Moving to home pose")
-    robot.ExecutePrimitive({g: flexivrdk.PrimitiveArgs("Home", {}) for g in groups})
-    time.sleep(0.2)
-    wait_until_settled(robot, groups)
+    if not keep_ext_axes:
+        logger.info("Moving to home pose")
+        robot.ExecutePrimitive({g: flexivrdk.PrimitiveArgs("Home", {}) for g in groups})
+        time.sleep(0.2)
+        wait_until_settled(robot, groups)
 
     states = robot.states()
     home_deg = {g: [math.degrees(q) for q in states[g].q] for g in groups}
@@ -98,12 +115,7 @@ def main():
     sign = 1.0
     while args.cycles == 0 or cycle < 2 * args.cycles:
         targets = {g: [q + sign * args.amplitude for q in home_deg[g]] for g in groups}
-        robot.ExecutePrimitive(
-            {
-                g: flexivrdk.PrimitiveArgs("MoveJ", {"target": flexivrdk.JPos(targets[g], [0.0] * 6)})
-                for g in groups
-            }
-        )
+        move_j(robot, groups, targets, keep_ext_axes)
         wait_until_reached(robot, groups, targets)
         # Let the arms come to rest before reversing: preempting a MoveJ while the arms still
         # move commands a sudden reversal, which trips collision detection
@@ -113,9 +125,7 @@ def main():
         cycle += 1
 
     # Back to home
-    robot.ExecutePrimitive(
-        {g: flexivrdk.PrimitiveArgs("MoveJ", {"target": flexivrdk.JPos(home_deg[g], [0.0] * 6)}) for g in groups}
-    )
+    move_j(robot, groups, home_deg, keep_ext_axes)
     wait_until_reached(robot, groups, home_deg)
     logger.info("Back at home, done")
     return 0

@@ -21,8 +21,8 @@ import time
 
 import flexivsimplugin
 
-# Zenoh multicast scouting group the plugin discovers Elements Studio on
-SCOUTING_GROUP = "224.0.0.224"
+# DDS multicast discovery group the plugin finds Elements Studio on (Fast DDS's default)
+DISCOVERY_GROUP = "239.255.0.1"
 
 
 def check(serial_number, timeout):
@@ -36,11 +36,11 @@ def check(serial_number, timeout):
 
 
 def multicast_route():
-    """The route multicast scouting takes, e.g. through a VPN interface, if `ip` is available."""
+    """The route multicast discovery takes, e.g. through a VPN interface, if `ip` is available."""
     if not shutil.which("ip"):
         return None
     result = subprocess.run(
-        ["ip", "route", "get", SCOUTING_GROUP], capture_output=True, text=True
+        ["ip", "route", "get", DISCOVERY_GROUP], capture_output=True, text=True
     )
     return result.stdout.strip().splitlines()[0] if result.returncode == 0 else None
 
@@ -72,8 +72,8 @@ def main():
             "  * the simulated robot is started in Elements Studio (the Connect toggle is on);\n"
             "  * the serial number matches the robot in Elements Studio (spaces do not matter);\n"
             "  * the Flexiv-Isaac Bridge App is not running for the same robot;\n"
-            f"  * multicast to {SCOUTING_GROUP} reaches the Elements Studio computer: the plugin\n"
-            "    discovers Elements Studio by Zenoh multicast scouting, which a VPN can route away\n"
+            f"  * multicast to {DISCOVERY_GROUP} reaches the Elements Studio computer: the plugin\n"
+            "    discovers Elements Studio by DDS multicast discovery, which a VPN can route away\n"
             "    and Docker's default bridge network does not pass."
         )
         if route:

@@ -8,14 +8,14 @@
 #
 
 # App version
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.1.0"
 
 # Compatible flexivsimplugin release line: any patch release in it works, e.g.
-# 2.2.0 or 2.2.1, so plugin fixes need no new release of this app
-COMPATIBLE_SIM_PLUGIN_VER = "2.2"
+# 2.1.0 or 2.1.1, so plugin fixes need no new release of this app
+COMPATIBLE_SIM_PLUGIN_VER = "2.1"
 
 # Compatible flexivrdk release line, for pulling each robot's calibration
-COMPATIBLE_RDK_VER = "2.2"
+COMPATIBLE_RDK_VER = "2.1"
 
 import os
 import sys
@@ -28,7 +28,9 @@ from argparse import ArgumentParser
 from dataclasses import dataclass
 from isaacsim import SimulationApp
 
-# Root of this repo, which holds the flexiv_isaac package and the assets/ folder.
+# Root of this repo, which holds the flexiv_isaac package, the robot and gripper
+# USDs in assets/ (the flexiv_sim_assets submodule) and the examples' scenes in
+# examples/assets/.
 REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, REPO_DIR)
 
@@ -65,7 +67,7 @@ from isaacsim.core.api import World
 from isaacsim.core.utils.stage import add_reference_to_stage, get_current_stage
 from isaacsim.sensors.camera import Camera
 from flexiv_isaac.calibration import apply_calibration_to_stage, chains_for_model, find_layers
-from flexiv_isaac.kinematics_sync import KinematicsSync
+from flexiv_isaac.kinematics_sync import KinematicsSync, robot_name_from_serial, template_path
 from flexiv_isaac.flexiv_serial import (
     FlexivSerial,
     controller_joint_order,
@@ -90,27 +92,35 @@ class GripperStatus(Enum):
 
 
 # Built-in gripper profiles, keyed by the tool's mount prim name (the `prim_name`
-# in a robot's `tool` config block). A tool USD is referenced onto the arm under
-# `<robot_prim>/<prim_name>`, then a fixed joint mounts it to the arm flange. Each
-# profile describes how to drive that gripper as an Isaac ParallelGripper:
+# in a robot's `tool` config block). A tool USD, a gripper of flexiv_sim_assets'
+# usd/grippers/, is referenced onto the arm under `<robot_prim>/<prim_name>`, then
+# a fixed joint mounts it to the arm flange. Each profile describes how to drive
+# that gripper as an Isaac ParallelGripper:
 #   ee            : end-effector prim, RELATIVE to the mount prim
-#   mount_body    : the gripper's base rigid body to fix to the flange, RELATIVE
-#                   to the mount prim
-#   joints        : the two joint_prim_names the ParallelGripper API requires
-#                   (the Grav has a single actuation joint, so the second is a
-#                   non-actuated placeholder driven with zero gains)
-#   opened/closed : joint positions [deg] for the open / closed states
-# Add a new gripper by adding an entry here + shipping its USD under
-# assets/grippers/; no other code change is needed.
+#   mount_body    : the gripper's root link to fix to the flange, RELATIVE to the
+#                   mount prim
+#   joint         : the gripper's one driven joint; the fingers' joints mimic it
+#   opened/closed : its positions for the open / closed states, in the units the
+#                   articulation reports it. The Grav's finger_width_joint is the
+#                   finger width [m], as a revolute joint, so in radians.
+# Add a new gripper by adding an entry here for a gripper of flexiv_sim_assets.
 GRIPPER_PROFILES = {
-    "Grav_gripper": {
-        "ee": "right_finger_tip",
-        "mount_body": "gripper_base",
-        "joints": ["finger_joint", "right_outer_knuckle_joint"],
-        "opened": [45.0, 0.0],
-        "closed": [-8.88, 0.0],
+    "grav": {
+        "ee": "Geometry/base_link/right_outer_bar/right_finger_mount/right_finger_tip",
+        "mount_body": "Geometry/base_link",
+        "joint": "finger_width_joint",
+        "opened": 0.1,
+        "closed": 0.0,
     },
 }
+# The schemas that make a gripper asset a robot of its own, removed from a gripper
+# mounted on an arm, which becomes part of the arm's articulation
+TOOL_ROOT_SCHEMAS = (
+    "PhysicsArticulationRootAPI",
+    "PhysxArticulationAPI",
+    "NewtonArticulationRootAPI",
+    "IsaacRobotAPI",
+)
 
 
 class BridgeRunner(object):
@@ -249,12 +259,9 @@ class BridgeRunner(object):
                     f"Robot [{serial_num}] is an 's' variant; wrist force-torque sensor enabled"
                 )
 
-            # Sanitize the serial number for use in a prim path, which allows
-            # neither spaces nor dashes. Studio displays serial numbers with a
-            # space in the model name ("Rizon 4-123456"), so stripping spaces is
-            # required, not cosmetic. This is also exactly how the plugin derives
-            # its own topic suffix, so both sides stay in agreement.
-            serial_num = serial_num.replace(" ", "").replace("-", "_")
+            # Sanitize the serial number for use in a prim path, the same way the plugin
+            # derives its own topic suffix, so both sides stay in agreement
+            serial_num = robot_name_from_serial(serial_num)
 
             # Add this robot to stage
             prim_path = "/World/Flexiv/" + serial_num
@@ -374,13 +381,13 @@ class BridgeRunner(object):
         In the old flat layout the flange is a direct child (`<robot>/flange`); in
         the SimReady layout it is nested (`<robot>/Geometry/base_link/.../link7/
         flange`); a dual-arm asset has one per arm, prefixed with the arm
-        (`system1_left_arm_flange`, `system1_right_arm_flange`). Return the direct
+        (`left_arm_flange`, `right_arm_flange`). Return the direct
         path if it exists, else the prim named [flange] in the robot subtree, else
         the only prim whose name ends with "_<flange>".
 
         Params:
             robot_prim_path (str): Prim path of the robot articulation root.
-            flange (str): Flange prim name, e.g. "system1_right_arm_flange".
+            flange (str): Flange prim name, e.g. "right_arm_flange".
 
         Return:
             str: Full prim path of the flange.
@@ -409,10 +416,13 @@ class BridgeRunner(object):
         """
         Reference a tool (gripper) USD onto the arm and fix it to the flange.
 
-        The tool USD is added under `<robot_prim_path>/<prim_name>` and a fixed
-        joint mounts its base rigid body (from the gripper profile) to the arm
-        flange, so the tool joins the arm's articulation. A ParallelGripper is then
-        constructed from the built-in profile keyed by `prim_name`.
+        The tool USD, a gripper of flexiv_sim_assets, is added under
+        `<robot_prim_path>/<prim_name>`. Its own articulation root and its fixed
+        joint to the world are taken off, and a fixed joint mounts its root link
+        (from the gripper profile) to the arm flange, so the tool joins the arm's
+        articulation, as flexiv_sim_assets' attach/attach_usd.py attaches it. A
+        ParallelGripper is then constructed from the built-in profile keyed by
+        `prim_name`.
 
         Params:
             robot_prim_path (str): Prim path of the robot articulation root.
@@ -427,7 +437,7 @@ class BridgeRunner(object):
 
         Return:
             (ParallelGripper, str): The gripper instance and the end-effector prim
-            name RELATIVE to the robot prim (e.g. "Grav_gripper/right_finger_tip").
+            name RELATIVE to the robot prim (e.g. "grav/Geometry/.../right_finger_tip").
         """
         usd_path = tool["usd"]
         prim_name = tool["prim_name"]
@@ -445,17 +455,33 @@ class BridgeRunner(object):
         )
         add_reference_to_stage(usd_path=usd_path, prim_path=tool_prim_path)
 
-        # Fix the gripper base to the flange. Joint frames are coincident (the tool
-        # USD is authored so its base sits at the flange), so both local anchors are
-        # identity -- matching the old baked "flange_to_gripper" fixed joint.
+        # Not a robot of its own: no articulation root, and no joint to the world, a
+        # joint one of whose bodies is no rigid body (the asset's root_joint).
+        stage = get_current_stage()
+        tool_prim = stage.GetPrimAtPath(tool_prim_path)
+        for schema in TOOL_ROOT_SCHEMAS:
+            tool_prim.RemoveAppliedSchema(schema)
+        world_joints = []
+        for prim in Usd.PrimRange(tool_prim):
+            joint = UsdPhysics.Joint(prim)
+            if not joint:
+                continue
+            for targets in (joint.GetBody0Rel().GetTargets(), joint.GetBody1Rel().GetTargets()):
+                if not targets or not stage.GetPrimAtPath(targets[0]).HasAPI(UsdPhysics.RigidBodyAPI):
+                    world_joints.append(prim)
+                    break
+        for prim in world_joints:
+            prim.SetActive(False)
+
+        # Fix the gripper's root link to the flange. The gripper's root frame is its
+        # mount, so both local anchors are identity.
         # The flange may be a rigid body (older assets) or a site, a plain frame
         # with no physics (SimReady assets). A joint body may be any xformable: for
         # a site, USD physics attaches the joint to the site's rigid-body parent
         # (link7 or link7_distal), with the anchor at the site's pose on it.
-        stage = get_current_stage()
         flange_path = self._find_flange_path(robot_prim_path, tool.get("flange", "flange"))
         mount_body_path = tool_prim_path + "/" + profile["mount_body"]
-        mount_joint_path = tool_prim_path + "/flange_to_" + profile["mount_body"]
+        mount_joint_path = tool_prim_path + "/flange_to_" + profile["mount_body"].rsplit("/", 1)[-1]
         mount = UsdPhysics.FixedJoint.Define(stage, mount_joint_path)
         mount.CreateBody0Rel().SetTargets([Sdf.Path(flange_path)])
         mount.CreateBody1Rel().SetTargets([Sdf.Path(mount_body_path)])
@@ -470,13 +496,13 @@ class BridgeRunner(object):
             Gf.Quatf(1, 0, 0, 0))
 
         end_effector_prim_name = mount_name + "/" + profile["ee"]
-        # This gripper has only one actuation joint, but the ParallelGripper API
-        # requires two, so the second is a non-actuation placeholder (gains = 0).
+        # One driven joint, which the fingers' joints mimic
         gripper = ParallelGripper(
             end_effector_prim_path=robot_prim_path + "/" + end_effector_prim_name,
-            joint_prim_names=list(profile["joints"]),
-            joint_opened_positions=np.array(profile["opened"]),
-            joint_closed_positions=np.array(profile["closed"]),
+            joint_prim_names=[profile["joint"]],
+            joint_opened_positions=np.array([profile["opened"]]),
+            joint_closed_positions=np.array([profile["closed"]]),
+            use_mimic_joints=True,
         )
         self._logger.info(
             f"Tool [{prim_name}] attached to [{flange_path}] as [{mount_name}]; gripper "
@@ -612,12 +638,14 @@ class BridgeRunner(object):
                 return
             robot.calibration_tried = True
             try:
-                chains_for_model(find_layers(robot.usd_path)[0])
-            except ValueError as e:
+                asset = find_layers(robot.usd_path)[0]
+                chains_for_model(asset)
+                template = template_path(asset, robot.usd_path)
+            except (ValueError, FileNotFoundError) as e:
                 self._logger.warning(f"Robot [{robot.name}] is not calibrated: {e}")
                 return
             self._logger.info(f"Pulling the calibration of robot [{robot.serial_number}] through RDK")
-            robot.kinematics_sync = KinematicsSync(robot.serial_number)
+            robot.kinematics_sync = KinematicsSync(robot.serial_number, template)
             return
 
         try:
@@ -663,8 +691,9 @@ def resolve_usd_paths(config):
     """Resolve relative ``usd`` / ``env_usd`` paths in the config.
 
     Relative paths are resolved against the root of this repo, so the shipped
-    configs point at the bundled assets under ``assets/`` from any working
-    directory. Absolute paths are left unchanged.
+    configs point at the robot USDs under ``assets/`` and the scenes under
+    ``examples/assets/`` from any working directory. Absolute paths are left
+    unchanged.
     """
 
     def resolve(path):

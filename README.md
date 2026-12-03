@@ -41,13 +41,18 @@ This workspace is an example integration of **NVIDIA Isaac Sim** with **Flexiv E
 
 Each release of this workspace works with one release line of Flexiv Sim Plugin (the `flexivsimplugin` Python package) and of Flexiv Elements Studio:
 
-| **Workspace release** | **Isaac Sim version** | **flexivsimplugin** | **Elements Studio** |
-| --------------------- | --------------------- | ------------------- | ------------------- |
-| v2.2.x                | 6.x                   | 2.2.x               | v3E.2               |
-| v1.4.0                | 6.x                   | 1.3.0               | v3.11.2             |
-| v1.3                  | 4.5, 5.0              | 1.2.x               | v3.10, v3.11        |
+| **Workspace release** | **Isaac Sim version** | **flexivsimplugin** | **Flexiv RDK** | **Elements Studio** | **flexiv_sim_assets** |
+| --------------------- | --------------------- | ------------------- | -------------- | ------------------- | --------------------- |
+| v2.1.0                | 6.x                   | 2.1.x               | 2.1.0          | v3E.1               | v1.0.0                |
+| v1.5.0                | 6.x                   | 1.3.x               | 1.9.3, 1.9.4.1 | v3.11.2, v3.11.4    | v1.0.0                |
+| v1.4.0                | 6.x                   | 1.3.0               |                | v3.11.2             | in this repo          |
+| v1.3                  | 4.5, 5.0              | 1.2.x               |                | v3.10, v3.11        | in this repo          |
 
-The `v2.x` branch holds the latest release line. For an earlier one, check out its release tag, e.g. `git checkout v1.4.0`.
+Which release of Flexiv RDK and the other SDKs works with which Elements Studio version: [Flexiv SDK compatibility](https://flexivrobotics.github.io/flexiv_sdk_compatibility/).
+
+This `v2.x` branch is the release line for Elements Studio v3E.x, which simulates the Enlight and MICO series. For Elements Studio v3.11.x, which simulates the Rizon and AICO series, use the `v1.x` branch. For an earlier release, check out its release tag, e.g. `git checkout v1.5.0`.
+
+Of the robots in this workspace, Elements Studio v3E.1 simulates the Enlight L only. Its later packages also include the Enlight LL's and the MICO series' controllers, but can't create a simulation of them, so their configuration files here are untested with v3E.1.
 
 
 ## Demos
@@ -71,9 +76,29 @@ https://github.com/user-attachments/assets/7462a9bd-3cfd-40cc-95f7-b4fda0a74f30
 
 ## Pre-requisites
 
-Before using the Flexiv Isaac Sim Workspace, install Flexiv Elements Studio and
+Before using the Flexiv Isaac Sim Workspace, install Flexiv Elements Studio v3E.1 and
 create a simulated robot by following
-[Flexiv Elements Studio Setup](https://github.com/flexivrobotics/flexiv_sim_plugin/blob/v2.x/docs/elements_studio_setup.md).
+[Flexiv Elements Studio Setup](https://github.com/flexivrobotics/flexiv_sim_plugin/blob/v2.1.0/docs/elements_studio_setup.md).
+
+Elements Studio runs on Ubuntu 22.04 only. On a newer Ubuntu, run it in a container instead of installing it, see [Run Elements Studio in a container](#run-elements-studio-in-a-container).
+
+### Run Elements Studio in a container
+
+`launch_elements_studio.sh` runs Elements Studio from its release package, unchanged, in an Ubuntu 22.04 container. It needs Docker Engine and a local display.
+
+1. Extract the Elements Studio package, e.g. to `~/FlexivElementsStudio`. Don't run its `setup_FlexivElements.sh`: the container image already has what it installs.
+2. Select the external physics engine, once per package, so that Isaac Sim can connect:
+
+       cd ~/FlexivElementsStudio && bash switch_physics_engine.sh
+
+   Select *External* when prompted.
+3. From this repo, start Elements Studio:
+
+       bash launch_elements_studio.sh ~/FlexivElementsStudio
+
+   The first launch builds the image, which takes a few minutes. Then the Elements Studio window opens; create a simulated robot in it as the setup guide describes.
+
+The container runs as your user and keeps everything in the package folder, so the simulated robots you create persist. It shares this computer's network, so the Flexiv-Isaac Bridge App, RDK and DDK reach the simulated robot just as with a native install. For the same reason, only one Elements Studio can run on a computer at a time. To open a shell in the container instead, e.g. to debug, run `bash launch_elements_studio.sh ~/FlexivElementsStudio shell`; run `bash launch_elements_studio.sh -h` for all options.
 
 
 ## Workspace setup
@@ -82,10 +107,16 @@ The workspace setup installs the `flexivsimplugin` Python package into Isaac Sim
 
 | **Folder**      | **Contents**                                                      |
 | --------------- | ----------------------------------------------------------------- |
-| `assets/`       | USDs of every Flexiv robot, the grippers and the example environments |
-| `examples/`     | The Flexiv-Isaac Bridge App, its configuration files and the follow-target example |
+| `assets/`       | [Flexiv Sim Assets](https://github.com/flexivrobotics/flexiv_sim_assets), a git submodule: the USD of every Flexiv robot and gripper in `assets/usd/`, and their kinematics templates for calibration |
+| `examples/`     | The Flexiv-Isaac Bridge App, its configuration files, the follow-target example, and in `examples/assets/` the example environments |
 | `flexiv_isaac/` | The Python package the examples import: robot, calibration, controllers and tasks. The `pick_place` and `stacking` tasks don't work yet. |
 | `tools/`        | Connection check, RDK, and a calibrated USD export the bridge app does not need |
+
+Clone this repo with its submodule, the robot models:
+
+    git clone --recurse-submodules https://github.com/flexivrobotics/isaac_sim_ws.git
+
+In a clone made without `--recurse-submodules`, `setup_ws.sh` (natively) or `launch_isaac_sim.sh` (for the container) fetches them, or run `git submodule update --init`. The submodule is pinned to the Flexiv Sim Assets release this workspace is tested with; to try another release, point a robot's `usd` in the configuration file at a checkout of it.
 
 This workspace runs against either a natively installed Isaac Sim or the Isaac Sim container. Where later sections say `<isaac_sim_root_dir>`, they mean wherever Isaac Sim lives: `~/isaacsim` (or your install path) for Option A, and `/isaac-sim` inside the container for Option B. Run the commands in later sections from the root of this repo, which is `/workspace` inside the container.
 
@@ -115,11 +146,13 @@ This workspace runs against either a natively installed Isaac Sim or the Isaac S
 
    The container runs with `--rm`, so everything installed inside it is discarded on exit. Re-run this step after each launch; it takes seconds once the wheel is cached.
 
-> The container runs on the host network, because the plugin discovers Elements Studio over Zenoh multicast, which does not cross Docker's default bridge network. On the default network the Bridge App starts normally but never connects.
+> The container runs on the host network, because the plugin discovers Elements Studio over DDS multicast discovery, which does not cross Docker's default bridge network. On the default network the Bridge App starts normally but never connects.
 
 If you used an earlier release of this workspace, its files installed into Isaac Sim are no longer used, and the Python package `isaacsim.robot.manipulators.examples.flexiv` is now `flexiv_isaac`.
 
-The setup installs the newest 2.2.x release of `flexivsimplugin`, the release line this workspace supports, so re-running it picks up plugin bug fixes. To install a specific version instead, pass it with `--plugin-version`, e.g. `--plugin-version 2.2.0`.
+The setup installs the newest 2.1.x release of `flexivsimplugin`, the release line this workspace supports, so re-running it picks up plugin bug fixes. To install a specific version instead, pass it with `--plugin-version`, e.g. `--plugin-version 2.1.0`.
+
+Flexiv RDK only connects to the Elements Studio version it was released for. The setup installs the newest 2.1.x release, 2.1.0, which is for Elements Studio v3E.1. To install a specific version instead, pass it with `--rdk-version`. With the wrong release, RDK fails with "Version of this client is incompatible with robot", and the Bridge App keeps the robot's nominal kinematics.
 
 ## Verify setup
 
@@ -156,7 +189,7 @@ Each robot's kinematics are calibrated per unit, e.g. where an Enlight LL's two 
 2. It pulls the robot's calibrated kinematics through [Flexiv RDK](https://github.com/flexivrobotics/flexiv_rdk), which `setup_ws.sh` installs, while the physics loop keeps running. RDK needs Remote Mode (*Ethernet*) on in Elements Studio.
 3. It applies them to that robot in Isaac Sim, then resets the simulation for about a quarter of a second, keeping every robot's joint positions.
 
-Nothing is written to disk, so the calibration is pulled again each time the app starts. The kinematics template RDK fills in is fetched from [flexiv_description](https://github.com/flexivrobotics/flexiv_description), so the computer needs internet access. If the calibration cannot be pulled, e.g. because Remote Mode is off, the app logs a warning and the robot keeps the nominal kinematics. Calibration is supported for the Rizon series, Enlight L and Enlight LL; other models log a warning and keep the nominal kinematics.
+Nothing is written to disk, so the calibration is pulled again each time the app starts. The kinematics template RDK fills in is the robot's `kinematics/<robot>.yaml` in the Flexiv Sim Assets checkout its USD comes from, `assets/` by default, so no internet access is needed. If the calibration cannot be pulled, e.g. because Remote Mode is off, the app logs a warning and the robot keeps the nominal kinematics. Calibration is supported for the Rizon series, Enlight L and Enlight LL; other models log a warning and keep the nominal kinematics.
 
 To use a calibrated USD outside this app, e.g. in your own Isaac Sim scenes, export one with [tools/calibration/export_calibrated_usd.py](tools/calibration/README.md).
 
@@ -194,7 +227,7 @@ A dual-arm robot, such as Enlight LL, MICO Core, MICO Plus or MICO Ultra, is **o
 
        <isaac_sim_root_dir>/python.sh examples/flexiv_isaac_bridge_app.py --config examples/mico_app_config.yaml
 
-The robot states and commands carry joint values without joint names, so the app sends and applies them in the order the controller uses, which it derives from the USD the same way the controller derives it from the URDF; the order is printed at startup, and `initial_q` uses the same order. If the controller's robot model has a different number of joints than the USD, the app logs an error and ignores the commands. Each arm can carry its own gripper, mounted on `system1_left_arm_flange` or `system1_right_arm_flange` and driven by its own pair of digital outputs (`DOUT[0]` / `DOUT[1]` open / close the first gripper, `DOUT[2]` / `DOUT[3]` the second, by default).
+The robot states and commands carry joint values without joint names, so the app sends and applies them in the order the controller uses, which it derives from the USD the same way the controller derives it from the URDF; the order is printed at startup, and `initial_q` uses the same order. If the controller's robot model has a different number of joints than the USD, the app logs an error and ignores the commands. Each arm can carry its own gripper, mounted on `left_arm_flange` or `right_arm_flange` and driven by its own pair of digital outputs (`DOUT[0]` / `DOUT[1]` open / close the first gripper, `DOUT[2]` / `DOUT[3]` the second, by default).
 
 ## Multi-robot support
 

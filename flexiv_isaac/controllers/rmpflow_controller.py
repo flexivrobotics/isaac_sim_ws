@@ -26,7 +26,7 @@ class RMPFlowController(mg.MotionPolicyController):
         robot_articulation: SingleArticulation,
         physics_dt: float = 1.0 / 60.0,
     ) -> None:
-        # The Enlight L's RMPflow config, shipped in assets/enlight_l/rmpflow
+        # The Enlight L's RMPflow config, see motion_config
         self.rmp_flow = mg.lula.motion_policies.RmpFlow(
             robot_description_path=motion_config.ROBOT_DESCRIPTION_PATH,
             urdf_path=motion_config.URDF_PATH,

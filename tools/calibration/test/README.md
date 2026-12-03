@@ -7,6 +7,11 @@ Isaac Sim, no robot.
 
 ## Files
 
+The examples are the calibration examples of Flexiv Sim Assets, the `assets/`
+submodule, in `assets/calibration_examples/`, which every Flexiv
+simulator workspace shares. Besides each example's calibrated kinematics and
+reference URDF, `expected_fk.yaml` gives its flange poses.
+
 The Rizon 4s example files come from one real robot (a Rizon 4s, hardware type
 A02LS-P2), pulled via two RDK paths, so they carry the same calibration:
 
@@ -33,10 +38,11 @@ Scripts:
 For the Rizon 4s and then the Enlight LL:
 
 1. Validates the example YAML (structure, joints, numeric fields).
-2. Applies the example calibration to the in-repo asset
-   (`assets/rizon_4s` or `assets/enlight_ll`) and cross-checks the result
-   against the example URDF, failing on a mm-scale mismatch. For the Enlight LL
-   this checks both arms, and so where each arm adapter mounts its arm.
+2. Applies the example calibration to the asset (`assets/usd/rizon_4s` or
+   `assets/usd/enlight_ll`) and cross-checks the result against the example
+   URDF, failing on a mm-scale mismatch. For the Enlight LL this checks both
+   arms, and so where each arm adapter mounts its arm. It also checks the
+   flanges against `expected_fk.yaml`.
 3. Checks that every joint of the calibrated USD is anchored where its links are,
    since the link poses alone do not show a wrong joint anchor.
 4. Calibrates one of two robots referencing the asset on a stage, the way the
@@ -55,7 +61,7 @@ Override the base assets with the `CALIBRATION_TEST_BASE_USD` (Rizon 4s) and
 ```
 python run_ci_verification.py
 # or against other assets than the repo's:
-CALIBRATION_TEST_BASE_USD=/path/to/rizon_4s/rizon_4s.usda \
-CALIBRATION_TEST_LL_BASE_USD=/path/to/enlight_ll/enlight_ll.usda \
+CALIBRATION_TEST_BASE_USD=/path/to/flexiv_sim_assets/usd/rizon_4s/rizon_4s.usda \
+CALIBRATION_TEST_LL_BASE_USD=/path/to/flexiv_sim_assets/usd/enlight_ll/enlight_ll.usda \
     python run_ci_verification.py
 ```

@@ -106,8 +106,8 @@ def controller_joint_order(prim_path: str, exclude_prim_paths: Optional[List[str
     from the root link, collecting every revolute/prismatic joint. urdfdom lists each link's child
     joints sorted by name, so the walk visits siblings in name order. The SimReady USDs are
     converted from the same URDF, so the same walk over the USD joint tree gives the same order,
-    e.g. joint1..joint7 for a Rizon, and system1_body_joint1, system1_body_joint2,
-    system1_left_arm_joint1..7, system1_right_arm_joint1..7 for a MICO Plus. SimRobotStates and SimRobotCommands carry no joint names,
+    e.g. joint1..joint7 for a Rizon, and body_joint1, body_joint2,
+    left_arm_joint1..7, right_arm_joint1..7 for a MICO Plus. SimRobotStates and SimRobotCommands carry no joint names,
     so this order is the only thing that ties a value to a joint.
 
     Params:
@@ -208,7 +208,7 @@ class FlexivSerial(Robot):
         name (str): name of this robot articulation.
         end_effector_prim_name (str): name of the primitive in the robot articulation to be used as
             end effector. A leaf name also matches a prefixed prim, e.g. "flange" matches
-            "system1_left_arm_flange".
+            "left_arm_flange".
         arm_dof (Optional[int]): number of robot joints, gripper excluded. Checked against the joint
             order when given; derived from the USD when None.
         pos_in_world (Optional[List[float]]): position (x, y, z) of the robot in world [m].
@@ -277,7 +277,7 @@ class FlexivSerial(Robot):
         # otherwise search the robot subtree for a prim whose name matches the
         # LAST component of end_effector_prim_name and use that full path. This
         # also handles the gripper cases (whose names are already nested, e.g.
-        # "Grav_gripper/right_finger_tip") by matching their leaf name.
+        # "grav/Geometry/.../right_finger_tip") by matching their leaf name.
         self._end_effector_prim_path = self._resolve_end_effector_prim_path(
             prim_path, end_effector_prim_name
         )
@@ -315,7 +315,7 @@ class FlexivSerial(Robot):
         Params:
             prim_path (str): robot articulation root prim path.
             end_effector_prim_name (str): configured end-effector name, possibly
-                itself a nested path (e.g. "Grav_gripper/right_finger_tip").
+                itself a nested path (e.g. "grav/Geometry/.../right_finger_tip").
 
         Return:
             str: resolved full prim path of the end effector.
@@ -340,8 +340,9 @@ class FlexivSerial(Robot):
             for p in Usd.PrimRange(root_prim)
             if p.GetName() == leaf_name
         ]
-        # Multi-arm assets prefix the names per arm, e.g. "system1_left_arm_flange"
-        if not matches:
+        # Multi-arm assets prefix the names per arm, e.g. "left_arm_flange"
+        per_arm = not matches
+        if per_arm:
             matches = [
                 p.GetPath().pathString
                 for p in Usd.PrimRange(root_prim)
@@ -356,9 +357,15 @@ class FlexivSerial(Robot):
 
         # PrimRange is a depth-first pre-order walk, so matches[0] is the first
         # (shallowest, left-most) hit under prim_path. Prefer it and log if the
-        # search was ambiguous.
+        # search was ambiguous. One prefixed match per arm is the expected layout of a
+        # multi-arm asset, so the first arm's is used without a warning.
         resolved = matches[0]
-        if len(matches) > 1:
+        if len(matches) > 1 and per_arm:
+            self._logger.info(
+                f"Resolved end-effector [{leaf_name}] to the first arm's [{resolved}]; "
+                f"name another arm's, e.g. [{matches[1].rsplit('/', 1)[-1]}], to use it instead"
+            )
+        elif len(matches) > 1:
             self._logger.warning(
                 f"Multiple prims named [{leaf_name}] under [{prim_path}]: "
                 f"{matches}; using [{resolved}]"
@@ -484,6 +491,22 @@ class FlexivSerial(Robot):
             return self.get_measured_joint_efforts(
                 joint_indices=self._joint_indices
             ).tolist()
+        else:
+            return np.zeros(self._arm_dof).tolist()
+
+    @property
+    def gravity_torques(self) -> List[float]:
+        """
+        Get the torques that hold all robot joints against gravity at their current positions,
+        gripper excluded: the gravity compensation a Flexiv robot's controller applies.
+
+        Return:
+            List[float]: Joint torques [Nm].
+        """
+        if self._joint_indices is not None and self._articulation_view.is_physics_handle_valid():
+            return self._articulation_view.get_generalized_gravity_forces(
+                joint_indices=self._joint_indices
+            )[0].tolist()
         else:
             return np.zeros(self._arm_dof).tolist()
 

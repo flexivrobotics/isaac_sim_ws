@@ -6,3 +6,5 @@ extscache/
 cache/
 *.log
 __pycache__
+# Calibrated per-robot USD copies, from tools/calibration/export_calibrated_usd.py
+calibrated/

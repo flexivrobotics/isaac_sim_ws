@@ -27,7 +27,7 @@ class KinematicsSolver(ArticulationKinematicsSolver):
         robot_articulation: SingleArticulation,
         end_effector_frame_name: Optional[str] = None,
     ) -> None:
-        # The Enlight L's kinematics, shipped in assets/enlight_l/rmpflow
+        # The Enlight L's kinematics, see motion_config
         self._kinematics = LulaKinematicsSolver(
             robot_description_path=motion_config.ROBOT_DESCRIPTION_PATH,
             urdf_path=motion_config.URDF_PATH,

@@ -8,17 +8,18 @@
 # outside the bridge app, e.g. in your own Isaac Sim scenes. Steps:
 #
 #   1. The user provides a robot serial number. The source USD is the bundled
-#      asset for that model in this repo's assets/, or an explicit --usd.
-#   2. Create a per-robot copy of the source USD (a sibling dir named after the
-#      serial). The shared meshes (geometries.usd, ~90% of the asset) are reused
-#      via a relative reference rather than duplicated, so each copy is ~100 KB.
-#      The source asset is never modified.
+#      asset for that model in this repo's assets/usd/, or an explicit --usd.
+#   2. Create a per-robot copy of the source USD (a dir named after the robot as
+#      the bridge app names it in Isaac Sim, e.g. "Rizon4_000001", in calibrated/
+#      or --out-dir). The shared meshes (geometries.usd, ~90% of the asset) are
+#      reused via a relative reference rather than duplicated, so each copy is
+#      ~100 KB. The source asset is never modified.
 #   3. Pull the robot's calibrated kinematics through RDK (before step 2, so a
 #      failed pull leaves an earlier copy as it is), and keep them in the copy as
 #      <model>_synced_kinematics.yaml (flexiv_isaac.kinematics_sync).
 #   4. Write them into the copy's link transforms (base.usda) and joint anchors
 #      (physics.usda) (flexiv_isaac.calibration), producing the calibrated USD at
-#      <assets>/<robot-sn>/<robot-sn>.usda.
+#      calibrated/<robot-name>/<robot-name>.usda.
 #
 # Needs flexivrdk, usd-core (pxr) and PyYAML, but not Isaac Sim, e.g. from the
 # root of this repo:
@@ -33,7 +34,8 @@ import tempfile
 
 from pxr import Sdf
 
-# Root of this repo, which holds the flexiv_isaac package and the assets/ folder.
+# Root of this repo, which holds the flexiv_isaac package and, in assets/, the
+# robot USDs (the flexiv_sim_assets submodule).
 _REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, _REPO_DIR)
 
@@ -42,18 +44,23 @@ from flexiv_isaac.kinematics_sync import (  # noqa: E402
     asset_name_for_model,
     load_kinematics,
     model_from_serial,
+    robot_name_from_serial,
     sync_kinematics_yaml,
+    template_path,
 )
 
-_ASSETS_DIR = os.path.join(_REPO_DIR, "assets")
+_USD_DIR = os.path.join(_REPO_DIR, "assets", "usd")
+# Where the per-robot copies go by default; git-ignored. Not next to the source
+# asset, which is in the assets/ submodule.
+_DEFAULT_OUT_DIR = os.path.join(_REPO_DIR, "calibrated")
 
 
 def usd_for_model(model):
-    """The bundled source USD of a model, <repo>/assets/<asset>/<asset>.usda,
+    """The bundled source USD of a model, <repo>/assets/usd/<asset>/<asset>.usda,
     where <asset> is the snake_case asset name (e.g. rizon_4s for Rizon4s).
     Used when --usd is omitted, so the common case is just --robot-sn."""
     asset = asset_name_for_model(model)
-    path = os.path.join(_ASSETS_DIR, asset, f"{asset}.usda")
+    path = os.path.join(_USD_DIR, asset, f"{asset}.usda")
     if not os.path.isfile(path):
         raise FileNotFoundError(
             f"No bundled USD for model [{model}] at [{path}]. Pass --usd explicitly."
@@ -111,44 +118,42 @@ def _repoint_shared_meshes(instances_layer, shared_geometries_abspath):
     return total
 
 
-def materialize_per_robot_usd(src_usd_path, robot_sn):
+def materialize_per_robot_usd(src_usd_path, robot_name, out_root_dir=_DEFAULT_OUT_DIR):
     """Create a per-robot copy of the USD asset that reuses the shared meshes.
 
-    The copy is a SIBLING of the source model dir, with an identical internal
-    structure at the same directory depth:
+    The copy has the source's internal structure:
 
-        <assets>/<asset>/<asset>.usda        (source, unchanged; keeps the meshes)
-        <assets>/<robot_sn>/<robot_sn>.usda  (this copy, same payloads/ layout)
+        assets/usd/<asset>/<asset>.usda            (source, unchanged; keeps the meshes)
+        calibrated/<robot_name>/<robot_name>.usda  (this copy, same payloads/ layout)
+
+    robot_name is the robot's name in Isaac Sim (robot_name_from_serial), which
+    has no spaces, so the copy's path is safe to use unquoted.
 
     Every small layer is copied; geometries.usd (the bulk of the bytes) is NOT --
     the copied instances.usda is repointed to the source model's geometries.usd
-    with a RELATIVE path (../<asset>/payloads/geometries.usd), so the whole
-    assets/ tree stays relocatable as a unit. Returns the path to the new
-    per-robot root USD (which is what then gets calibrated).
+    with a RELATIVE path, so this repo stays relocatable as a unit. Returns the
+    path to the new per-robot root USD (which is what then gets calibrated).
     """
-    src_dir = os.path.dirname(os.path.abspath(src_usd_path))  # <assets>/<asset>
-    src_model = os.path.basename(src_dir)
-    assets_dir = os.path.dirname(src_dir)  # <assets>
+    src_dir = os.path.dirname(os.path.abspath(src_usd_path))  # .../usd/<asset>
     src_payloads = os.path.join(src_dir, "payloads")
     if not os.path.isdir(src_payloads):
         raise FileNotFoundError(
             f"Expected a payloads/ dir next to [{src_usd_path}] (SimReady layout)"
         )
 
-    out_dir = os.path.join(assets_dir, robot_sn)  # sibling of <asset>
+    out_dir = os.path.join(os.path.abspath(out_root_dir), robot_name)
     # Never let the output land on the source dir (would happen if the
     # output name equals the model, e.g. --robot-sn rizon_4 on a "rizon_4" asset).
     if os.path.abspath(out_dir) == os.path.abspath(src_dir):
         raise ValueError(
             f"Refusing to write the per-robot copy onto the source model dir "
-            f"[{src_dir}]. Pass a distinct --robot-sn so the output is a sibling "
-            f"like <assets>/<robot-sn>/."
+            f"[{src_dir}]. Pass a distinct --robot-sn or --out-dir."
         )
     out_payloads = os.path.join(out_dir, "payloads")
     os.makedirs(os.path.join(out_payloads, "Physics"), exist_ok=True)
 
     # Root: copy verbatim; its ./payloads/... refs still resolve inside the copy.
-    out_root = os.path.join(out_dir, f"{robot_sn}.usda")
+    out_root = os.path.join(out_dir, f"{robot_name}.usda")
     shutil.copyfile(src_usd_path, out_root)
 
     # Small layers: copy, preserving the ./payloads/ structure so their relative
@@ -164,9 +169,8 @@ def materialize_per_robot_usd(src_usd_path, robot_sn):
         )
 
     # Share the meshes: repoint the copied instances.usda to the source model's
-    # geometries.usd via a RELATIVE path. From <robot_sn>/payloads/instances.usda
-    # up to <assets>/ is ../../, then down into <asset>/payloads/geometries.usd.
-    rel_geo = os.path.join("..", "..", src_model, "payloads", _SHARED_MESHES)
+    # geometries.usd via a RELATIVE path from the copy's payloads/.
+    rel_geo = os.path.relpath(os.path.join(src_payloads, _SHARED_MESHES), out_payloads)
     inst_layer = Sdf.Layer.FindOrOpen(os.path.join(out_payloads, "instances.usda"))
     n = _repoint_shared_meshes(inst_layer, rel_geo)
     inst_layer.Save()
@@ -198,12 +202,19 @@ def main():
         "--robot-sn",
         required=True,
         help="Robot serial number, e.g. 'Rizon4-000001'. Its calibration is "
-        "synced in and written to a per-robot USD named after it.",
+        "synced in and written to a per-robot USD named after the robot as the "
+        "bridge app names it, e.g. assets/Rizon4_000001/Rizon4_000001.usda.",
     )
     p.add_argument(
         "--usd",
         help="Path to the root robot USD to calibrate. Optional: when omitted, "
-        "the bundled USD for the robot's model is used from this repo's assets/.",
+        "the bundled USD for the robot's model is used from this repo's assets/usd/.",
+    )
+    p.add_argument(
+        "--out-dir",
+        default=_DEFAULT_OUT_DIR,
+        help="Directory to write the per-robot copy into, as <out-dir>/<robot-name>/. "
+        "Default: calibrated/ in this repo.",
     )
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
@@ -211,8 +222,9 @@ def main():
     model = model_from_serial(args.robot_sn)
 
     # Fail fast on an unsupported model, before copying the USD. chains_for_model()
-    # raises for a model it does not describe.
-    chains_for_model(model)
+    # raises for a model it does not describe. Each arm of a dual-arm robot is
+    # mounted on an arm adapter, which is synced along with the joints.
+    adapters = sum(mount_key is not None for mount_key, _ in chains_for_model(model))
 
     source_usd = args.usd or usd_for_model(model)
     if not args.usd:
@@ -222,12 +234,18 @@ def main():
     print(f"[sync] Pulling the calibration of [{args.robot_sn}] through RDK ...")
     with tempfile.TemporaryDirectory() as tmp:
         synced_yaml = os.path.join(tmp, "kinematics.yaml")
-        n = sync_kinematics_yaml(args.robot_sn, synced_yaml)
-        print(f"[sync] Synced {n} joints")
+        template = template_path(asset_name_for_model(model), source_usd)
+        n = sync_kinematics_yaml(args.robot_sn, template, synced_yaml)
+        if adapters:
+            print(f"[sync] Synced {n} entries: {n - adapters} joints, {adapters} arm adapters")
+        else:
+            print(f"[sync] Synced {n} joints")
 
         # A per-robot copy of the USD (reusing the shared meshes), so the source asset
         # is never modified and robots don't collide. The synced YAML is kept in it.
-        per_robot_usd = materialize_per_robot_usd(source_usd, args.robot_sn)
+        per_robot_usd = materialize_per_robot_usd(
+            source_usd, robot_name_from_serial(args.robot_sn), args.out_dir
+        )
         kinematics_yaml = os.path.join(
             os.path.dirname(per_robot_usd), f"{model}_synced_kinematics.yaml"
         )

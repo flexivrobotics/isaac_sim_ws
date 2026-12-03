@@ -10,7 +10,7 @@ assignees: bsoe-flexiv
 
 ## Version info
 
-- Isaac Sim Workspace: [e.g. v1.0]
+- Flexiv Isaac Sim: [e.g. v2.1.0]
 - Flexiv Elements Studio: [e.g. v3.8]
 - NVIDIA Isaac Sim: [e.g. v4.2.0]
 - OS: [e.g. Ubuntu 22.04, x86_64]

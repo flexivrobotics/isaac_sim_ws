@@ -9,7 +9,7 @@
 #   mico_plus    (16 joints: waist joint 1-2, left arm, right arm)
 #   mico_ultra_d, mico_ultra_o (16 joints: waist joint 1-2, left arm, right arm)
 # The `usd` and `env_usd` paths may be absolute, or relative to the root of this repo.
-# The robot USDs are flexiv_sim_assets, the assets/ submodule, at the release this workspace is
+# The robot USDs are flexiv_sim_assets, the assets/ submodule, at the release this repo is
 # tested with. To use another release, point `usd` at a checkout of it, e.g.
 # /path/to/flexiv_sim_assets/usd/<robot>/<robot>.usda; its kinematics/ calibrates the robot.
 robots:

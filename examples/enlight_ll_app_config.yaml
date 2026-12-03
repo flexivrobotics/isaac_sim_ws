@@ -10,7 +10,7 @@
 # bundled enlight_ll USD mounts both arms at the origin, where they overlap. The bridge app moves
 # them to where the robot has them once it connects and pulls the robot's calibration.
 # The `usd` and `env_usd` paths may be absolute, or relative to the root of this repo.
-# The robot USDs are flexiv_sim_assets, the assets/ submodule, at the release this workspace is
+# The robot USDs are flexiv_sim_assets, the assets/ submodule, at the release this repo is
 # tested with. To use another release, point `usd` at a checkout of it, e.g.
 # /path/to/flexiv_sim_assets/usd/<robot>/<robot>.usda; its kinematics/ calibrates the robot.
 robots:

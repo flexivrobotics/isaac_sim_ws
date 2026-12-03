@@ -8,8 +8,8 @@ Isaac Sim, no robot.
 ## Files
 
 The examples are the calibration examples of Flexiv Sim Assets, the `assets/`
-submodule, in `assets/calibration_examples/`, which every Flexiv
-simulator workspace shares. Besides each example's calibrated kinematics and
+submodule, in `assets/calibration_examples/`, shared by every simulator
+Flexiv Sim Assets supports. Besides each example's calibrated kinematics and
 reference URDF, `expected_fk.yaml` gives its flange poses.
 
 The Rizon 4s example files come from one real robot (a Rizon 4s, hardware type

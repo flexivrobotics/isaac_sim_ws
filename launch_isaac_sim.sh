@@ -11,8 +11,8 @@ set -euo pipefail
 IMAGE="${ISAACSIM_IMAGE:-nvcr.io/nvidia/isaac-sim:6.0.1}"
 CONTAINER_NAME="${ISAACSIM_CONTAINER:-isaac-sim}"
 CACHE_ROOT="$HOME/docker/isaac-sim"
-# This workspace on the host, mounted at /workspace in the container. Isaac Sim
-# itself only exists inside the image, so the workspace has to be visible in
+# This repo on the host, mounted at /workspace in the container. Isaac Sim
+# itself only exists inside the image, so the repo has to be visible in
 # there for the examples to run from it.
 WS_DIR="${ISAACSIM_WS_DIR:-$(dirname "$(readlink -f "$0")")}"
 
@@ -130,14 +130,14 @@ if ! nvidia-smi &>/dev/null; then
 fi
 
 # The robot models are the flexiv_sim_assets submodule at assets/. Fetch them on
-# the host, since the container mounts the workspace read-only.
+# the host, since the container mounts the repo read-only.
 if [ ! -d "$WS_DIR/assets/usd" ] && command -v git &>/dev/null \
         && git -C "$WS_DIR" rev-parse --is-inside-work-tree &>/dev/null; then
     echo "Fetching the robot models (the assets/ submodule)..."
     git -C "$WS_DIR" submodule update --init assets
 fi
 if [ ! -d "$WS_DIR/assets/usd" ]; then
-    echo "WARNING: $WS_DIR/assets/ has no robot models. See \"Workspace setup\" in README.md." >&2
+    echo "WARNING: $WS_DIR/assets/ has no robot models. See \"Setup\" in README.md." >&2
 fi
 
 if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
@@ -213,7 +213,7 @@ COMMON_ARGS=(
     -v "$CACHE_ROOT/data:/isaac-sim/.local/share/ov/data:rw"
     -v "$CACHE_ROOT/pkg:/isaac-sim/.local/share/ov/pkg:rw"
     -v "$HOME/.cache/ov/hub:/var/cache/hub:rw"
-    # Flexiv's Isaac workspace, so setup_ws.sh and the examples can be run from
+    # This repo, so setup_ws.sh and the examples can be run from
     # inside the container. Read-only: they only read from it, and this keeps a
     # stray write in the container from touching the git checkout.
     -v "$WS_DIR:/workspace:ro"
@@ -315,7 +315,7 @@ case "$MODE" in
         if [ -n "${DISPLAY:-}" ] && [ -d /tmp/.X11-unix ]; then
             setup_x11_forwarding
         fi
-        # Start in this workspace, where the examples are run from.
+        # Start in this repo, where the examples are run from.
         LAUNCH_CMD="cd /workspace && bash"
         ;;
     *)

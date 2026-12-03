@@ -2,14 +2,14 @@
 # Copyright (c) 2026, Flexiv Ltd. All rights reserved.
 #
 # Check that Flexiv Sim Plugin can reach the simulated robot(s) in Flexiv
-# Elements Studio, before starting the Flexiv-Isaac Bridge App. The bridge app
+# Elements Studio, before starting the simulation app. The simulation app
 # waits for the connection without saying why it does not come, so this is a
-# quick way to tell a setup problem (serial number, network) from a bridge app
+# quick way to tell a setup problem (serial number, network) from a simulation app
 # one.
 #
 # Run with the Python that has flexivsimplugin installed (setup_ws.sh installs it
 # into Isaac Sim's), while the simulated robot is started in Elements Studio and
-# the bridge app is NOT running for the same robot:
+# the simulation app is NOT running for the same robot:
 #   cd <isaac_sim_root_dir>
 #   ./python.sh /path/to/check_sim_plugin_connection.py "Rizon 4-123456"
 
@@ -71,7 +71,7 @@ def main():
             "\nNot connected. Check that:\n"
             "  * the simulated robot is started in Elements Studio (the Connect toggle is on);\n"
             "  * the serial number matches the robot in Elements Studio (spaces do not matter);\n"
-            "  * the Flexiv-Isaac Bridge App is not running for the same robot;\n"
+            "  * the simulation app is not running for the same robot;\n"
             f"  * multicast to {DISCOVERY_GROUP} reaches the Elements Studio computer: the plugin\n"
             "    discovers Elements Studio by DDS multicast discovery, which a VPN can route away\n"
             "    and Docker's default bridge network does not pass."

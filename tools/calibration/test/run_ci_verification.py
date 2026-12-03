@@ -12,7 +12,7 @@
 #      the reference URDF. Skipped (with a clear message) only if the reference
 #      URDF or base USD is missing.
 #   3. Calibrate one of two robots referencing the asset on a stage, as the
-#      bridge app does (apply_calibration_to_stage), verify it against the
+#      simulation app does (apply_calibration_to_stage), verify it against the
 #      reference URDF, and check that the other robot keeps the nominal kinematics.
 #
 # All steps run for each robot in CASES: a Rizon 4s (single arm) and an
@@ -33,7 +33,7 @@ _REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, _REPO_ROOT)
 
 # flexiv_sim_assets, the assets/ submodule: the robot USDs, and the calibration
-# fixtures every simulator workspace shares
+# fixtures of every simulator Flexiv Sim Assets supports
 _USD_DIR = os.path.join(_REPO_ROOT, "assets", "usd")
 FIXTURES = os.path.join(_REPO_ROOT, "assets", "calibration_examples")
 # Each example's flange poses at a few joint positions; case 0 is at zero, the
@@ -267,7 +267,7 @@ def run_full_verification(example_yaml, reference_urdf, base_usd_env, default_ba
 
 def run_stage_verification(cal, example_yaml, reference_urdf, base_usd, workdir):
     """Calibrate one of two robots referencing the base USD on a stage, the way the
-    bridge app does, then verify it against the reference URDF and check that the
+    simulation app does, then verify it against the reference URDF and check that the
     other robot keeps the nominal kinematics. Raises if either check fails."""
     import subprocess
 

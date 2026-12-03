@@ -1,11 +1,11 @@
-# Flexiv Isaac Sim Workspace
+# Flexiv Sim for Isaac Sim
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0.html)
 
 
 ## Overview
 
-This workspace is an example integration of **NVIDIA Isaac Sim** with **Flexiv Elements Studio**, connected via [Flexiv Sim Plugin](https://github.com/flexivrobotics/flexiv_sim_plugin). It demonstrates how to use the Flexiv Sim Plugin API alongside the Nvidia Isaac Sim API to relay robot control commands and physics state between Elements Studio and Isaac Sim, so that simulated Flexiv robots are driven by the same force-torque controller used on real robots and can be programmed with the Flexiv RDK.
+Flexiv Sim for Isaac Sim connects **NVIDIA Isaac Sim** to **Flexiv Elements Studio** through [Flexiv Sim Plugin](https://github.com/flexivrobotics/flexiv_sim_plugin). It demonstrates how to use the Flexiv Sim Plugin API alongside the Nvidia Isaac Sim API to relay robot control commands and physics state between Elements Studio and Isaac Sim, so that simulated Flexiv robots are driven by the same force-torque controller used on real robots and can be programmed with the Flexiv RDK.
 
 ```
 ┌─────────────────────────────────────────┐
@@ -21,7 +21,7 @@ This workspace is an example integration of **NVIDIA Isaac Sim** with **Flexiv E
                     │ Flexiv Sim Plugin API
                     ▼
 ┌─────────────────────────────────────────┐
-│          Flexiv Isaac Sim Workspace     │
+│        Flexiv Sim for Isaac Sim         │
 │ (Flexiv Sim Plugin API + Isaac Sim API) │
 └───────────────────┬─────────────────────┘
                     │ Isaac Sim API
@@ -39,9 +39,9 @@ This workspace is an example integration of **NVIDIA Isaac Sim** with **Flexiv E
 | --------------------- | ------------ | -------------------- | ---------------------- |
 | Linux (Ubuntu 22.04+) | x86_64       | v6.x                 | 3.12, Isaac Sim's own  |
 
-Isaac Sim runs natively or in its container, see [Workspace setup](#workspace-setup), on a computer that meets NVIDIA's [system requirements](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/requirements.html).
+Isaac Sim runs natively or in its container, see [Setup](#setup), on a computer that meets NVIDIA's [system requirements](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/requirements.html).
 
-Each release of this workspace works with specific versions of Flexiv Elements Studio, Flexiv Sim Plugin, Flexiv RDK and Flexiv Sim Assets, listed in the COMPATIBILITY section of its [release notes](https://github.com/flexivrobotics/isaac_sim_ws/releases). The [Flexiv SDK compatibility](https://flexivrobotics.github.io/flexiv_sdk_compatibility/) page lists the Elements Studio versions of each Flexiv Sim Plugin and Flexiv RDK release, to help pick versions that work together.
+Each release of Flexiv Sim for Isaac Sim works with specific versions of Flexiv Elements Studio, Flexiv Sim Plugin, Flexiv RDK and Flexiv Sim Assets, listed in the COMPATIBILITY section of its [release notes](https://github.com/flexivrobotics/isaac_sim_ws/releases). The [Flexiv SDK compatibility](https://flexivrobotics.github.io/flexiv_sdk_compatibility/) page lists the Elements Studio versions of each Flexiv Sim Plugin and Flexiv RDK release, to help pick versions that work together.
 
 This `v1.x` branch is the release line for Elements Studio v3.11.x, which simulates the Rizon and AICO series. For Elements Studio v3E.x, which simulates the Enlight and MICO series, use the `v2.x` branch. For an earlier release, check out its release tag, e.g. `git checkout v1.4.0`.
 
@@ -50,7 +50,7 @@ This `v1.x` branch is the release line for Elements Studio v3.11.x, which simula
 
 ### 1. Tower of Hanoi
 
-[![Rizon 4 Masters the Tower of Hanoi Game in Issac Sim with the Flexiv-Isaac Sim Bridge App](https://img.youtube.com/vi/jZT6Ei0L3gk/0.jpg)](https://www.youtube.com/watch?v=jZT6Ei0L3gk)
+[![Rizon 4 masters the Tower of Hanoi game in Isaac Sim](https://img.youtube.com/vi/jZT6Ei0L3gk/0.jpg)](https://www.youtube.com/watch?v=jZT6Ei0L3gk)
 
 ### 2. Peg-in-hole
 
@@ -67,35 +67,35 @@ https://github.com/user-attachments/assets/7462a9bd-3cfd-40cc-95f7-b4fda0a74f30
 
 ## Pre-requisites
 
-Before using the Flexiv Isaac Sim Workspace, install Flexiv Elements Studio and
+Before using Flexiv Sim for Isaac Sim, install Flexiv Elements Studio and
 create a simulated robot by following
 [Flexiv Elements Studio Setup](https://github.com/flexivrobotics/flexiv_sim_plugin/blob/v1.x/docs/elements_studio_setup.md).
 
 
-## Workspace setup
+## Setup
 
-The workspace setup installs the `flexivsimplugin` Python package into Isaac Sim's bundled Python. That plugin is the middleware connecting the Flexiv-Isaac Bridge App to Elements Studio. Everything else runs straight from this repo, so nothing is copied into Isaac Sim:
+The setup installs the `flexivsimplugin` Python package into Isaac Sim's bundled Python. That plugin is the middleware connecting the simulation app to Elements Studio. Everything else runs straight from this repo, so nothing is copied into Isaac Sim:
 
 | **Folder**      | **Contents**                                                      |
 | --------------- | ----------------------------------------------------------------- |
 | `assets/`       | [Flexiv Sim Assets](https://github.com/flexivrobotics/flexiv_sim_assets), a git submodule: the USD of every Flexiv robot and gripper in `assets/usd/`, and their kinematics templates for calibration |
-| `examples/`     | The Flexiv-Isaac Bridge App, its configuration files, the follow-target example, and in `examples/assets/` the example environments |
+| `examples/`     | The simulation app, its configuration files, the follow-target example, and in `examples/assets/` the example environments |
 | `flexiv_isaac/` | The Python package the examples import: robot, calibration, controllers and tasks. The `pick_place` and `stacking` tasks don't work yet. |
-| `tools/`        | Connection check, RDK, and a calibrated USD export the bridge app does not need |
+| `tools/`        | Connection check, RDK, and a calibrated USD export the simulation app does not need |
 
 Clone this repo with its submodule, the robot models:
 
     git clone --recurse-submodules https://github.com/flexivrobotics/isaac_sim_ws.git
 
-In a clone made without `--recurse-submodules`, `setup_ws.sh` (natively) or `launch_isaac_sim.sh` (for the container) fetches them, or run `git submodule update --init`. The submodule is pinned to the Flexiv Sim Assets release this workspace is tested with; to try another release, point a robot's `usd` in the configuration file at a checkout of it.
+In a clone made without `--recurse-submodules`, `setup_ws.sh` (natively) or `launch_isaac_sim.sh` (for the container) fetches them, or run `git submodule update --init`. The submodule is pinned to the Flexiv Sim Assets release this repo is tested with; to try another release, point a robot's `usd` in the configuration file at a checkout of it.
 
-This workspace runs against either a natively installed Isaac Sim or the Isaac Sim container. Where later sections say `<isaac_sim_root_dir>`, they mean wherever Isaac Sim lives: `~/isaacsim` (or your install path) for Option A, and `/isaac-sim` inside the container for Option B. Run the commands in later sections from the root of this repo, which is `/workspace` inside the container.
+Flexiv Sim for Isaac Sim runs against either a natively installed Isaac Sim or the Isaac Sim container. Where later sections say `<isaac_sim_root_dir>`, they mean wherever Isaac Sim lives: `~/isaacsim` (or your install path) for Option A, and `/isaac-sim` inside the container for Option B. Run the commands in later sections from the root of this repo, which is `/workspace` inside the container.
 
 ### Option A: native Isaac Sim
 
 1. Install NVIDIA [Isaac Sim](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/index.html).
 2. Note down Isaac Sim's installation directory, e.g. `~/isaacsim`.
-3. From this repo, set up the workspace:
+3. From this repo, run the setup:
 
        bash setup_ws.sh ~/isaacsim
 
@@ -107,9 +107,9 @@ This workspace runs against either a natively installed Isaac Sim or the Isaac S
 
        bash launch_isaac_sim.sh shell
 
-   This mounts this repo at `/workspace` inside the container, along with the persistent cache directories, and sets the options Isaac Sim needs. The mount is read-only, so edit the configuration files in this repo on the host; the container sees each change straight away. When a local display is available, the shell forwards it, so the bridge app and the examples open their Isaac Sim window. The script's other modes, `native` and `webrtc`, start the plain Isaac Sim app straight away, without a shell to set up this workspace in; run `bash launch_isaac_sim.sh -h` for all options.
+   This mounts this repo at `/workspace` inside the container, along with the persistent cache directories, and sets the options Isaac Sim needs. The mount is read-only, so edit the configuration files in this repo on the host; the container sees each change straight away. When a local display is available, the shell forwards it, so the simulation app and the examples open their Isaac Sim window. The script's other modes, `native` and `webrtc`, start the plain Isaac Sim app straight away, without a shell to run the setup in; run `bash launch_isaac_sim.sh -h` for all options.
 
-3. Inside the container, set up the workspace. The shell starts in `/workspace`:
+3. Inside the container, run the setup. The shell starts in `/workspace`:
 
        bash setup_ws.sh
 
@@ -117,21 +117,21 @@ This workspace runs against either a natively installed Isaac Sim or the Isaac S
 
    The container runs with `--rm`, so everything installed inside it is discarded on exit. Re-run this step after each launch; it takes seconds once the wheel is cached.
 
-> The container runs on the host network, because the plugin discovers Elements Studio over DDS multicast, which does not cross Docker's default bridge network. On the default network the Bridge App starts normally but never connects.
+> The container runs on the host network, because the plugin discovers Elements Studio over DDS multicast, which does not cross Docker's default bridge network. On the default network the simulation app starts normally but never connects.
 
-If you used an earlier release of this workspace, its files installed into Isaac Sim are no longer used, and the Python package `isaacsim.robot.manipulators.examples.flexiv` is now `flexiv_isaac`.
+If you used an earlier release of this repo, its files installed into Isaac Sim are no longer used, and the Python package `isaacsim.robot.manipulators.examples.flexiv` is now `flexiv_isaac`.
 
-The setup installs the newest 1.3.x release of `flexivsimplugin` and the newest 1.9.x release of Flexiv RDK, the release lines this workspace supports, so re-running it picks up bug fixes. To install a specific plugin version instead, pass it with `--plugin-version`, e.g. `--plugin-version 1.3.0`.
+The setup installs the newest 1.3.x release of `flexivsimplugin` and the newest 1.9.x release of Flexiv RDK, the release lines this release supports, so re-running it picks up bug fixes. To install a specific plugin version instead, pass it with `--plugin-version`, e.g. `--plugin-version 1.3.0`.
 
 Flexiv RDK only connects to the Elements Studio version it was released for. The setup installs the newest 1.9.x release, 1.9.4.1, which is for Elements Studio v3.11.3 and v3.11.4. For Elements Studio v3.11.2, install RDK 1.9.3 instead:
 
     bash setup_ws.sh --rdk-version 1.9.3
 
-With the wrong release, RDK fails with "Version of this client is incompatible with robot", and the Bridge App keeps the robot's nominal kinematics.
+With the wrong release, RDK fails with "Version of this client is incompatible with robot", and the simulation app keeps the robot's nominal kinematics.
 
 ## Verify setup
 
-To verify that the workspace setup is successful, run the example Python application:
+To verify that the setup is successful, run the example Python application:
 
     <isaac_sim_root_dir>/python.sh examples/follow_target_with_rmpflow.py
 
@@ -140,7 +140,7 @@ WARNING: When running Isaac Sim for the first time, it takes a couple of minutes
 After the example program is up and running, select the `TargetCube` prim under `World` from the Stage view, then drag it around, the robot TCP should follow the cube. The flange keeps pointing down, so it follows wherever it can reach with that orientation, mostly in front of the robot.
 
 
-### Run Flexiv-Isaac Bridge App
+### Run the simulation app
 
 1. Edit the configuration file `examples/single_arm_app_config.yaml` according to the instructions in it.
    Optionally, with the simulated robot started in Elements Studio, check that Isaac Sim can reach it before starting the app:
@@ -148,7 +148,7 @@ After the example program is up and running, select the `TargetCube` prim under 
        <isaac_sim_root_dir>/python.sh tools/check_sim_plugin_connection.py "Rizon 4-123456"
 
    It reports for each serial number whether the plugin finds the robot, and what to check if not.
-2. Start Flexiv-Isaac Bridge App using configurations in `single_arm_app_config.yaml`:
+2. Start the simulation app using configurations in `single_arm_app_config.yaml`:
 
        <isaac_sim_root_dir>/python.sh examples/flexiv_isaac_bridge_app.py --config examples/single_arm_app_config.yaml
 
@@ -184,14 +184,14 @@ In Remote Mode, Elements Studio's jogging and free-drive controls are disabled, 
 
 To restart the whole setup after the first run:
 
-1. Start the Flexiv-Isaac Bridge app first.
+1. Start the simulation app first.
 2. Then start the simulated robot in Elements Studio.
 
 If you have made some changes and need to restart the Isaac Sim app:
 
-1. Close Flexiv-Isaac Bridge app.
+1. Close the simulation app.
 2. In Elements Studio, click *CHANGE CONNECTION*, then toggle off the *Connect* button to close the simulated robot. You do not need to exit the whole Elements Studio program.
-3. Restart Flexiv-Isaac Bridge app.
+3. Restart the simulation app.
 4. Toggle on the *Connect* button to restart the simulated robot.
 
 Alternatively, you can leave the simulated robot running and just restart the Isaac Sim app. The simulated robot in Elements Studio will sync with Isaac Sim after the app is restarted. However, soft error might occur and you can just clear them from Elements Studio and continue to normal operations.
@@ -201,7 +201,7 @@ Alternatively, you can leave the simulated robot running and just restart the Is
 This framework supports simulating and controlling multiple robots, each with its own Elements Studio.
 
 1. Add multiple robots in the configuration file `examples/multi_robot_app_config.yaml`.
-2. Start Flexiv-Isaac Bridge App using the updated configurations in `multi_robot_app_config.yaml`:
+2. Start the simulation app using the updated configurations in `multi_robot_app_config.yaml`:
 
        <isaac_sim_root_dir>/python.sh examples/flexiv_isaac_bridge_app.py --config examples/multi_robot_app_config.yaml
 
@@ -230,7 +230,7 @@ Elements Studio v3.11.x simulates an AICO2 the way a real AICO2 runs: as two rob
    * `external_axis_param_cfg_file`: the main robot's, e.g. `AICO2-4-D3.xml`
 
    The auxiliary robot's controller then builds its model with the arm on the torso's right arm adapter.
-4. Set the two `serial_number`s in `examples/aico2_app_config.yaml`, then start Flexiv-Isaac Bridge App with it:
+4. Set the two `serial_number`s in `examples/aico2_app_config.yaml`, then start the simulation app with it:
 
        <isaac_sim_root_dir>/python.sh examples/flexiv_isaac_bridge_app.py --config examples/aico2_app_config.yaml
 
@@ -256,7 +256,7 @@ Note: the DDK program doesn't have to run on the same computer as the Elements S
 Besides using the drag-and-drop graphical interface in Elements Studio to create projects to control the simulated robot(s), you can also control them programmatically using [Flexiv RDK](https://github.com/flexivrobotics/flexiv_rdk) (Robotic Development Kit) in a real-time or non-real-time manner:
 
 1. `setup_ws.sh` installs RDK into Isaac Sim's Python. To run RDK programs with another Python, set up Flexiv RDK according to the instructions found in the repo.
-2. Start Isaac Sim and Elements Studio, with Remote Mode on, as in [Run Flexiv-Isaac Bridge App](#run-flexiv-isaac-bridge-app).
+2. Start Isaac Sim and Elements Studio, with Remote Mode on, as in [Run the simulation app](#run-the-simulation-app).
 3. Run RDK programs to control one or more simulated robots.
 
    For example, [tools/rdk/joint_swing.py](tools/rdk/joint_swing.py) swings every joint of a robot around its home pose:

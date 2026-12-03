@@ -92,7 +92,7 @@ def load_kinematics(yaml_path):
 
 class KinematicsSync:
     """Runs sync_kinematics_yaml() for one robot in a child process, so the
-    caller keeps running while RDK connects and syncs. The bridge app needs this
+    caller keeps running while RDK connects and syncs. The simulation app needs this
     too because RDK fails to connect from inside the Isaac Sim process.
 
     template is the robot's nominal kinematics template (template_path()). The

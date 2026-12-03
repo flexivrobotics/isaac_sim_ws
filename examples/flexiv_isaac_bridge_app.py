@@ -208,11 +208,11 @@ class BridgeRunner(object):
         config: Dict,
     ) -> None:
         # Initialize logger
-        self._logger = logging.getLogger("Flexiv-Isaac Bridge App")
+        self._logger = logging.getLogger("Flexiv Sim for Isaac Sim")
 
         # fmt: off
         self._logger.info("——————————————————————————————————————————————————————————")
-        self._logger.info(f"———            Flexiv-Isaac Bridge App v{APP_VERSION}            ———")
+        self._logger.info(f"———            Flexiv Sim for Isaac Sim v{APP_VERSION}           ———")
         self._logger.info("——————————————————————————————————————————————————————————")
         # fmt: on
         self._logger.info(f"Using flexivsimplugin v{flexivsimplugin.__version__}")

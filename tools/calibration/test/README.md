@@ -1,6 +1,6 @@
 # Calibration tests
 
-Regression test for the calibration code the bridge app and
+Regression test for the calibration code the simulation app and
 `export_calibrated_usd.py` share (`flexiv_isaac/calibration.py`), run in CI
 (`.github/workflows/calibration-verify.yml`) in a plain Python environment — no
 Isaac Sim, no robot.
@@ -8,8 +8,8 @@ Isaac Sim, no robot.
 ## Files
 
 The examples are the calibration examples of Flexiv Sim Assets, the `assets/`
-submodule, in `assets/calibration_examples/`, which every Flexiv
-simulator workspace shares. Besides each example's calibrated kinematics and
+submodule, in `assets/calibration_examples/`, shared by every simulator
+Flexiv Sim Assets supports. Besides each example's calibrated kinematics and
 reference URDF, `expected_fk.yaml` gives its flange poses.
 
 The Rizon 4s example files come from one real robot (a Rizon 4s, hardware type
@@ -46,7 +46,7 @@ For the Rizon 4s and then the Enlight LL:
 3. Checks that every joint of the calibrated USD is anchored where its links are,
    since the link poses alone do not show a wrong joint anchor.
 4. Calibrates one of two robots referencing the asset on a stage, the way the
-   bridge app does, checks it the same way, and checks that the other robot
+   simulation app does, checks it the same way, and checks that the other robot
    keeps the nominal kinematics.
 
 The Enlight LL is checked a second time with rotated arm adapters, written into a

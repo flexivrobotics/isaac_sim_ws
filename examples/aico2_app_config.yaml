@@ -1,0 +1,39 @@
+# AICO2 configuration: one AICO2-4 in an empty environment.
+#
+# Elements Studio v3.11.x simulates an AICO2 as two robots on the AICO2's torso, one per arm, each
+# in its own Elements Studio, like the real AICO2's two controllers:
+#   * the main robot, a Rizon 4 on the torso's left arm adapter, which drives the torso;
+#   * the auxiliary robot, a Rizon 4R on the right arm adapter, which reads the torso from the
+#     main robot's controller.
+# So the AICO2 is one robot in Isaac Sim, driven by two `controllers`. Set each one's
+# `serial_number` to the simulated robot you created in its Elements Studio. Each lists its joints
+# in the AICO2 USD, in its controller's order: the torso's, then its arm's. A joint is driven by
+# the first controller that lists it, so the main robot drives the torso. Elements Studio v3.11.x
+# commands the torso's joints by velocity, which `velocity_joints` says.
+#
+# The `usd` and `env_usd` paths may be absolute, or relative to the root of this repo.
+robots:
+  - usd: "assets/usd/aico2_4/aico2_4.usda"
+    position:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    orientation:
+      w: 1.0
+      x: 0.0
+      y: 0.0
+      z: 0.0
+    controllers:
+      - serial_number: "Rizon 4-123456" # The main robot: the torso and the left arm
+        joints: [body_joint1, body_joint2, left_arm_joint1, left_arm_joint2, left_arm_joint3,
+                 left_arm_joint4, left_arm_joint5, left_arm_joint6, left_arm_joint7]
+        velocity_joints: [body_joint1, body_joint2]
+      - serial_number: "Rizon 4R-654321" # The auxiliary robot: the right arm
+        joints: [body_joint1, body_joint2, right_arm_joint1, right_arm_joint2, right_arm_joint3,
+                 right_arm_joint4, right_arm_joint5, right_arm_joint6, right_arm_joint7]
+        velocity_joints: [body_joint1, body_joint2]
+
+# Empty environment (ground plane only)
+env_usd: "examples/assets/empty_env.usd"
+
+gpu_dynamics: false

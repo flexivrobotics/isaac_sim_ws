@@ -1,6 +1,6 @@
 name: Calibration verification
 
-# Regression test for the calibration code the simulation app and the export tool
+# Regression test for the calibration code the bridge app and the export tool
 # share. Runs in a plain Python environment (no Isaac Sim, no robot): it
 # validates the example calibrated kinematics YAMLs of flexiv_sim_assets
 # (assets/calibration_examples), applies the example calibrations to its

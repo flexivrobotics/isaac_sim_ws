@@ -1,6 +1,6 @@
 # Calibration tests
 
-Regression test for the calibration code the simulation app and
+Regression test for the calibration code the bridge app and
 `export_calibrated_usd.py` share (`flexiv_isaac/calibration.py`), run in CI
 (`.github/workflows/calibration-verify.yml`) in a plain Python environment — no
 Isaac Sim, no robot.
@@ -46,7 +46,7 @@ For the Rizon 4s and then the Enlight LL:
 3. Checks that every joint of the calibrated USD is anchored where its links are,
    since the link poses alone do not show a wrong joint anchor.
 4. Calibrates one of two robots referencing the asset on a stage, the way the
-   simulation app does, checks it the same way, and checks that the other robot
+   bridge app does, checks it the same way, and checks that the other robot
    keeps the nominal kinematics.
 
 The Enlight LL is checked a second time with rotated arm adapters, written into a

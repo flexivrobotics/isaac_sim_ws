@@ -113,7 +113,7 @@ def controller_joint_order(prim_path: str, exclude_prim_paths: Optional[List[str
     Params:
         prim_path (str): Prim path of the robot articulation root.
         exclude_prim_paths (Optional[List[str]]): Subtrees to leave out, e.g. attached tools, whose
-            joints are driven by the simulation app instead of the controller.
+            joints are driven by the bridge instead of the controller.
 
     Return:
         List[str]: Actuated joint prim names in controller order.

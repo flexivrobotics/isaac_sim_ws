@@ -1,6 +1,6 @@
 #!/bin/bash
 # Set up Flexiv Sim for Isaac Sim: install flexivsimplugin and flexivrdk into
-# Isaac Sim's bundled Python. The simulation app uses RDK to pull each robot's
+# Isaac Sim's bundled Python. The bridge app uses RDK to pull each robot's
 # calibration. The examples run from this repo, so nothing is copied into
 # Isaac Sim.
 #
@@ -26,11 +26,11 @@ Arguments:
 Options:
   -v, --plugin-version VER  Install exactly this flexivsimplugin version. By
                             default, the newest patch release in the
-                            COMPATIBLE_SIM_PLUGIN_VER line the simulation app pins,
+                            COMPATIBLE_SIM_PLUGIN_VER line the bridge app pins,
                             e.g. 1.3.x, is installed.
   -r, --rdk-version VER     Install exactly this flexivrdk version. By default,
                             the newest release in the COMPATIBLE_RDK_VER line
-                            the simulation app pins, e.g. 1.9.x, is installed. Each
+                            the bridge app pins, e.g. 1.9.x, is installed. Each
                             Elements Studio version needs its own RDK release,
                             e.g. 1.9.3 for v3.11.2: see README.md.
   --rdk-test-pypi           Install flexivrdk from the PyPI test server instead
@@ -127,7 +127,7 @@ MISSING
     exit 1
 fi
 
-# Take the plugin and RDK release lines from the simulation app unless a version
+# Take the plugin and RDK release lines from the bridge app unless a version
 # was given, so there is a single source of truth for which versions this
 # release expects. Installing the newest patch release in a line picks up fixes.
 bridge_app=$SCRIPT_PATH/examples/flexiv_isaac_bridge_app.py
@@ -179,6 +179,6 @@ echo "Verifying ..."
 "$ISAAC_ROOT/python.sh" -c "import flexivrdk as r; print('flexivrdk', r.__version__)"
 
 echo ">>>>>>>>>> Setup finished <<<<<<<<<<"
-echo "Run the simulation app with:"
+echo "Run the bridge app with:"
 echo "  $ISAAC_ROOT/python.sh $SCRIPT_PATH/examples/flexiv_isaac_bridge_app.py \\"
 echo "    --config $SCRIPT_PATH/examples/single_arm_app_config.yaml"

@@ -3,14 +3,14 @@
 #
 # Export a calibrated copy of a robot's SimReady USD: pull the robot's
 # calibrated kinematics through Flexiv RDK and save them into a per-robot copy
-# of the USD. The simulation app does not need this, since it calibrates each robot
+# of the USD. The bridge app does not need this, since it calibrates each robot
 # itself once connected. Use it for a USD that carries a robot's calibration
-# outside the simulation app, e.g. in your own Isaac Sim scenes. Steps:
+# outside the bridge app, e.g. in your own Isaac Sim scenes. Steps:
 #
 #   1. The user provides a robot serial number. The source USD is the bundled
 #      asset for that model in this repo's assets/usd/, or an explicit --usd.
 #   2. Create a per-robot copy of the source USD (a dir named after the robot as
-#      the simulation app names it in Isaac Sim, e.g. "Rizon4_000001", in calibrated/
+#      the bridge app names it in Isaac Sim, e.g. "Rizon4_000001", in calibrated/
 #      or --out-dir). The shared meshes (geometries.usd, ~90% of the asset) are
 #      reused via a relative reference rather than duplicated, so each copy is
 #      ~100 KB. The source asset is never modified.
@@ -203,7 +203,7 @@ def main():
         required=True,
         help="Robot serial number, e.g. 'Rizon4-000001'. Its calibration is "
         "synced in and written to a per-robot USD named after the robot as the "
-        "simulation app names it, e.g. assets/Rizon4_000001/Rizon4_000001.usda.",
+        "bridge app names it, e.g. assets/Rizon4_000001/Rizon4_000001.usda.",
     )
     p.add_argument(
         "--usd",

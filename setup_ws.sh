@@ -27,10 +27,10 @@ Options:
   -v, --plugin-version VER  Install exactly this flexivsimplugin version. By
                             default, the newest patch release in the
                             COMPATIBLE_SIM_PLUGIN_VER line the bridge app pins,
-                            e.g. 2.1.x, is installed.
+                            e.g. 2.2.x, is installed.
   -r, --rdk-version VER     Install exactly this flexivrdk version. By default,
                             the newest release in the COMPATIBLE_RDK_VER line
-                            the bridge app pins, e.g. 2.1.x, is installed. Each
+                            the bridge app pins, e.g. 2.2.x, is installed. Each
                             Elements Studio version needs its own RDK release:
                             see README.md.
   --rdk-test-pypi           Install flexivrdk from the PyPI test server instead
@@ -58,13 +58,13 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         -v|--plugin-version)
             if [ "$#" -lt 2 ]; then
-                echo "Error: $1 needs a version, e.g. $1 2.1.0" >&2
+                echo "Error: $1 needs a version, e.g. $1 2.2.0" >&2
                 exit 1
             fi
             PLUGIN_VER="$2"; shift 2 ;;
         -r|--rdk-version)
             if [ "$#" -lt 2 ]; then
-                echo "Error: $1 needs a version, e.g. $1 2.1.0" >&2
+                echo "Error: $1 needs a version, e.g. $1 2.2.0" >&2
                 exit 1
             fi
             RDK_VER="$2"; shift 2 ;;

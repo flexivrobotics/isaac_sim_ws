@@ -1,11 +1,11 @@
-# Flexiv Sim for Isaac Sim
+# Flexiv Isaac Sim
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0.html)
 
 
 ## Overview
 
-Flexiv Sim for Isaac Sim connects **NVIDIA Isaac Sim** to **Flexiv Elements Studio** through [Flexiv Sim Plugin](https://github.com/flexivrobotics/flexiv_sim_plugin). It demonstrates how to use the Flexiv Sim Plugin API alongside the Nvidia Isaac Sim API to relay robot control commands and physics state between Elements Studio and Isaac Sim, so that simulated Flexiv robots are driven by the same force-torque controller used on real robots and can be programmed with the Flexiv RDK.
+Flexiv Isaac Sim connects **NVIDIA Isaac Sim** to **Flexiv Elements Studio** through [Flexiv Sim Plugin](https://github.com/flexivrobotics/flexiv_sim_plugin). It demonstrates how to use the Flexiv Sim Plugin API alongside the Nvidia Isaac Sim API to relay robot control commands and physics state between Elements Studio and Isaac Sim, so that simulated Flexiv robots are driven by the same force-torque controller used on real robots and can be programmed with the Flexiv RDK.
 
 ```
 ┌─────────────────────────────────────────┐
@@ -21,7 +21,7 @@ Flexiv Sim for Isaac Sim connects **NVIDIA Isaac Sim** to **Flexiv Elements Stud
                     │ Flexiv Sim Plugin API
                     ▼
 ┌─────────────────────────────────────────┐
-│        Flexiv Sim for Isaac Sim         │
+│            Flexiv Isaac Sim             │
 │ (Flexiv Sim Plugin API + Isaac Sim API) │
 └───────────────────┬─────────────────────┘
                     │ Isaac Sim API
@@ -41,7 +41,7 @@ Flexiv Sim for Isaac Sim connects **NVIDIA Isaac Sim** to **Flexiv Elements Stud
 
 Isaac Sim runs natively or in its container, see [Setup](#setup), on a computer that meets NVIDIA's [system requirements](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/requirements.html).
 
-Each release of Flexiv Sim for Isaac Sim works with specific versions of Flexiv Elements Studio, Flexiv Sim Plugin, Flexiv RDK and Flexiv Sim Assets, listed in the COMPATIBILITY section of its [release notes](https://github.com/flexivrobotics/isaac_sim_ws/releases). The [Flexiv SDK compatibility](https://flexivrobotics.github.io/flexiv_sdk_compatibility/) page lists the Elements Studio versions of each Flexiv Sim Plugin and Flexiv RDK release, to help pick versions that work together.
+Each release of Flexiv Isaac Sim works with specific versions of Flexiv Elements Studio, Flexiv Sim Plugin, Flexiv RDK and Flexiv Sim Assets, listed in the COMPATIBILITY section of its [release notes](https://github.com/flexivrobotics/isaac_sim_ws/releases). The [Flexiv SDK compatibility](https://flexivrobotics.github.io/flexiv_sdk_compatibility/) page lists the Elements Studio versions of each Flexiv Sim Plugin and Flexiv RDK release, to help pick versions that work together.
 
 This `v1.x` branch is the release line for Elements Studio v3.11.x, which simulates the Rizon and AICO series. For Elements Studio v3E.x, which simulates the Enlight and MICO series, use the `v2.x` branch. For an earlier release, check out its release tag, e.g. `git checkout v1.4.0`.
 
@@ -67,7 +67,7 @@ https://github.com/user-attachments/assets/7462a9bd-3cfd-40cc-95f7-b4fda0a74f30
 
 ## Pre-requisites
 
-Before using Flexiv Sim for Isaac Sim, install Flexiv Elements Studio and
+Before using Flexiv Isaac Sim, install Flexiv Elements Studio and
 create a simulated robot by following
 [Flexiv Elements Studio Setup](https://github.com/flexivrobotics/flexiv_sim_plugin/blob/v1.x/docs/elements_studio_setup.md).
 
@@ -89,7 +89,7 @@ Clone this repo with its submodule, the robot models:
 
 In a clone made without `--recurse-submodules`, `setup_ws.sh` (natively) or `launch_isaac_sim.sh` (for the container) fetches them, or run `git submodule update --init`. The submodule is pinned to the Flexiv Sim Assets release this repo is tested with; to try another release, point a robot's `usd` in the configuration file at a checkout of it.
 
-Flexiv Sim for Isaac Sim runs against either a natively installed Isaac Sim or the Isaac Sim container. Where later sections say `<isaac_sim_root_dir>`, they mean wherever Isaac Sim lives: `~/isaacsim` (or your install path) for Option A, and `/isaac-sim` inside the container for Option B. Run the commands in later sections from the root of this repo, which is `/workspace` inside the container.
+Flexiv Isaac Sim runs against either a natively installed Isaac Sim or the Isaac Sim container. Where later sections say `<isaac_sim_root_dir>`, they mean wherever Isaac Sim lives: `~/isaacsim` (or your install path) for Option A, and `/isaac-sim` inside the container for Option B. Run the commands in later sections from the root of this repo, which is `/workspace` inside the container.
 
 ### Option A: native Isaac Sim
 

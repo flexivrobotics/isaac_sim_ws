@@ -1,5 +1,5 @@
 #!/bin/bash
-# Set up Flexiv Sim for Isaac Sim: install flexivsimplugin and flexivrdk into
+# Set up Flexiv Isaac Sim: install flexivsimplugin and flexivrdk into
 # Isaac Sim's bundled Python. The bridge app uses RDK to pull each robot's
 # calibration. The examples run from this repo, so nothing is copied into
 # Isaac Sim.

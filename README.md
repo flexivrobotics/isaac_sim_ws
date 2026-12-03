@@ -33,22 +33,15 @@ This workspace is an example integration of **NVIDIA Isaac Sim** with **Flexiv E
 ```
 
 
-## Compatibility
+## Environment Compatibility
 
-| **Supported OS** | **Supported processor** | **Supported language** | **Isaac Sim version** |
-| ---------------- | ----------------------- | ---------------------- | --------------------- |
-| Ubuntu 22.04, 24.04 | x86_64               | Python                 | 6.x                   |
+| **OS**                | **Platform** | **NVIDIA Isaac Sim** | **Python interpreter** |
+| --------------------- | ------------ | -------------------- | ---------------------- |
+| Linux (Ubuntu 22.04+) | x86_64       | v6.x                 | 3.12, Isaac Sim's own  |
 
-Each release of this workspace works with one release line of Flexiv Sim Plugin (the `flexivsimplugin` Python package) and of Flexiv Elements Studio:
+Isaac Sim runs natively or in its container, see [Workspace setup](#workspace-setup), on a computer that meets NVIDIA's [system requirements](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/requirements.html).
 
-| **Workspace release** | **Isaac Sim version** | **flexivsimplugin** | **Flexiv RDK** | **Elements Studio** | **flexiv_sim_assets** |
-| --------------------- | --------------------- | ------------------- | -------------- | ------------------- | --------------------- |
-| v2.1.0                | 6.x                   | 2.1.x               | 2.1.0          | v3E.1               | v1.0.0                |
-| v1.5.0                | 6.x                   | 1.3.x               | 1.9.3, 1.9.4.1 | v3.11.2, v3.11.4    | v1.0.0                |
-| v1.4.0                | 6.x                   | 1.3.0               |                | v3.11.2             | in this repo          |
-| v1.3                  | 4.5, 5.0              | 1.2.x               |                | v3.10, v3.11        | in this repo          |
-
-Which release of Flexiv RDK and the other SDKs works with which Elements Studio version: [Flexiv SDK compatibility](https://flexivrobotics.github.io/flexiv_sdk_compatibility/).
+Each release of this workspace works with specific versions of Flexiv Elements Studio, Flexiv Sim Plugin, Flexiv RDK and Flexiv Sim Assets, listed in the COMPATIBILITY section of its [release notes](https://github.com/flexivrobotics/isaac_sim_ws/releases). The [Flexiv SDK compatibility](https://flexivrobotics.github.io/flexiv_sdk_compatibility/) page lists the Elements Studio versions of each Flexiv Sim Plugin and Flexiv RDK release, to help pick versions that work together.
 
 This `v2.x` branch is the release line for Elements Studio v3E.x, which simulates the Enlight and MICO series. For Elements Studio v3.11.x, which simulates the Rizon and AICO series, use the `v1.x` branch. For an earlier release, check out its release tag, e.g. `git checkout v1.5.0`.
 

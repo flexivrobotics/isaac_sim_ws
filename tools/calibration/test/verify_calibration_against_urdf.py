@@ -17,7 +17,7 @@
 #   --from-urdf     : compare against an already-synced URDF file (no robot).
 # Example:
 #   verify_calibration_against_urdf.py --from-urdf Rizon4_calibrated.urdf \
-#       --usd .../Rizon4-000001/Rizon4-000001.usda
+#       --usd .../Rizon4_000001/Rizon4_000001.usda
 
 import argparse
 import os
@@ -69,7 +69,7 @@ JOINT_TO_LINK_BY_MODEL = {
 # arm adapters of a dual-arm robot are checked through the arm links.
 URDF_LINK_TO_USD_LINK_BY_MODEL = {
     "enlight_ll": [
-        (f"{arm}.{link}", f"system1_{side}_arm_{link}")
+        (f"{arm}.{link}", f"{side}_arm_{link}")
         for arm, side in (("arm1", "left"), ("arm2", "right"))
         for link in [f"link{i}" for i in range(1, 8)] + ["flange"]
     ],

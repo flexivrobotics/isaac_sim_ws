@@ -5,13 +5,16 @@
 # A dual-arm robot is ONE robot with one serial number: its controller drives both arms and the
 # waist, so it is one [serial_number] block, not two. Set `serial_number` to match the simulated
 # robot you created in Flexiv Elements Studio, and pick the USD of the same model:
-#   mico_core  (14 joints: left arm, right arm)
-#   mico_plus  (16 joints: waist joint 1-2, left arm, right arm)
-#   mico_ultra (16 joints: waist joint 1-2, left arm, right arm)
+#   mico_core    (14 joints: left arm, right arm)
+#   mico_plus    (16 joints: waist joint 1-2, left arm, right arm)
+#   mico_ultra_d, mico_ultra_o (16 joints: waist joint 1-2, left arm, right arm)
 # The `usd` and `env_usd` paths may be absolute, or relative to the root of this repo.
+# The robot USDs are flexiv_sim_assets, the assets/ submodule, at the release this workspace is
+# tested with. To use another release, point `usd` at a checkout of it, e.g.
+# /path/to/flexiv_sim_assets/usd/<robot>/<robot>.usda; its kinematics/ calibrates the robot.
 robots:
   - serial_number: "MICO Plus-000001" # Serial number of robot 1
-    usd: "assets/mico_plus/mico_plus.usda" # Robot 1 USD
+    usd: "assets/usd/mico_plus/mico_plus.usda" # Robot 1 USD
     position:                     # Position in world frame to put robot 1
       x: 0.0
       y: 0.0
@@ -29,36 +32,37 @@ robots:
     #             0.0, 0.698, 0.0, -1.571, 0.0, 0.873, 0.0]
     # Optional joint order override. By default it is derived from the USD the same way the
     # controller derives it from the URDF; set it only if the two disagree.
-    # joint_order: [system1_body_joint1, system1_body_joint2,
-    #               system1_left_arm_joint1, ..., system1_right_arm_joint7]
+    # joint_order: [body_joint1, body_joint2,
+    #               left_arm_joint1, ..., right_arm_joint7]
     # Optional end-effector tools, one per arm. Each tool USD is referenced onto the robot and
     # fixed to the given flange at load time, and gripper control is enabled.
-    #   usd:        path to the tool USD (absolute, or relative to the root of this repo)
+    #   usd:        path to the tool USD (absolute, or relative to the root of this repo), a
+    #               gripper of flexiv_sim_assets' usd/grippers/
     #   prim_name:  built-in gripper profile in flexiv_isaac_bridge_app.py (GRIPPER_PROFILES).
-    #               Currently: Grav_gripper.
+    #               Currently: grav.
     #   mount_name: mount prim name, unique per robot. Defaults to prim_name.
-    #   flange:     flange prim to mount on: system1_left_arm_flange or system1_right_arm_flange.
+    #   flange:     flange prim to mount on: left_arm_flange or right_arm_flange.
     #   dout_open / dout_close: digital outputs that open / close this gripper. Default to
     #               0 / 1 for the first tool, 2 / 3 for the second, and so on.
     # Remove or comment out this block for bare arms (no grippers).
     tools:
-      - usd: "assets/grippers/Grav_gripper.usd"
-        prim_name: "Grav_gripper"
+      - usd: "assets/usd/grippers/grav/grav.usda"
+        prim_name: "grav"
         mount_name: "left_gripper"
-        flange: "system1_left_arm_flange"
+        flange: "left_arm_flange"
         dout_open: 0
         dout_close: 1
-      - usd: "assets/grippers/Grav_gripper.usd"
-        prim_name: "Grav_gripper"
+      - usd: "assets/usd/grippers/grav/grav.usda"
+        prim_name: "grav"
         mount_name: "right_gripper"
-        flange: "system1_right_arm_flange"
+        flange: "right_arm_flange"
         dout_open: 2
         dout_close: 3
 
   # More robots ...
 
 # Empty environment (ground plane only), so a robot at the origin sits correctly on the floor.
-env_usd: "assets/empty_env.usd"
+env_usd: "examples/assets/empty_env.usd"
 
 # Enable GPU dynamics. Use this argument if any object in the scene requires GPU for dynamics computation.
 # For example, deformable body material and SDF mesh collider.

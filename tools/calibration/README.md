@@ -18,21 +18,22 @@ python3 -m pip install flexivrdk usd-core pyyaml
 ```
 
 - `flexivrdk` — connects to the robot. Use the version that matches the robot's
-  software, e.g. 2.2 for Elements Studio v3E.2.
+  software, e.g. 2.1 for Elements Studio v3E.1.
 - `usd-core` — provides `pxr` for editing the USD.
-- `pyyaml` — reads the kinematics template.
+- `pyyaml` — reads the kinematics YAMLs.
 
 RDK must be able to reach the robot: Remote Mode (*Ethernet*) must be on in
 Elements Studio, and for a simulated robot, it must be connected to the bridge
 app.
 
-The nominal kinematics template that RDK fills in is fetched from
-flexiv_description on GitHub, so the computer needs internet access.
+The nominal kinematics template that RDK fills in is the robot's
+`kinematics/<robot>.yaml` in the Flexiv Sim Assets checkout the source USD
+comes from (`assets/` by default).
 
 ## Usage
 
 From the root of this repo, pass the robot's serial number. The source USD is
-the bundled asset for that model in `assets/`:
+the bundled asset for that model in `assets/usd/`:
 
 ```
 python3 tools/calibration/export_calibrated_usd.py --robot-sn "Rizon4-000001"
@@ -45,19 +46,22 @@ the tool on the host. For all options, run
 
 ### Output
 
-The source USD is not modified. The tool writes a sibling of the source model
-dir, named after `--robot-sn`, with the same internal layout:
+The source USD is not modified. The tool writes a copy named after the robot
+as the bridge app names it in Isaac Sim (the serial number without spaces, and
+`_` for `-`), with the same internal layout, into `calibrated/` (or
+`--out-dir`), which git ignores:
 
 ```
-assets/rizon_4/                <- source (unchanged; keeps geometries.usd)
-assets/Rizon4-000001/          <- calibrated copy
-  Rizon4-000001.usda              (the calibrated USD)
+assets/usd/rizon_4/            <- source (unchanged; keeps geometries.usd)
+calibrated/Rizon4_000001/      <- calibrated copy
+  Rizon4_000001.usda              (the calibrated USD)
   Rizon4_synced_kinematics.yaml   (the values that were applied)
   payloads/ ...                   (no geometries.usd -- shared from the source)
 ```
 
-The meshes (`geometries.usd`) are shared, not duplicated, so each copy is
-~100 KB. If the base asset changes, re-run to regenerate.
+The meshes (`geometries.usd`) are shared through a relative path, not
+duplicated, so each copy is ~100 KB. If the base asset changes, re-run to
+regenerate.
 
 You can also point a bridge app config's `usd:` at the calibrated copy. The app
 still pulls and applies the robot's calibration once it connects, which gives
@@ -75,12 +79,10 @@ arm adapters), not of the model, so the bundled `enlight_ll` asset mounts both
 arms at the origin and they overlap. Calibrating places them where the robot
 has them, as well as applying each arm's own kinematic calibration.
 
-`SyncKinematicsYAML` fills in only the entries the template lists, and the
-flexiv_description Enlight-LL template lists the arms but not the arm adapters,
-although the robot has their calibration. So an `EXT_AXIS` section with
-`left_arm_adapter` / `right_arm_adapter` is added to the template before the
-sync, and RDK fills them in along with `ARM_1` (the left arm) and `ARM_2` (the
-right arm).
+`SyncKinematicsYAML` fills in only the entries the template lists. The
+Flexiv Sim Assets Enlight LL template lists the arm adapters in its `EXT_AXIS`
+section, so RDK fills them in along with `ARM_1` (the left arm) and `ARM_2`
+(the right arm).
 
 ## How it works
 
@@ -92,4 +94,5 @@ package at the root of this repo:
   anchors. The bridge app applies them as overrides on one robot's prims, and
   this tool saves them into the per-robot copy.
 
-The tests in [test/](test/README.md) check both against reference URDFs.
+The tests in [test/](test/README.md) check both against reference URDFs and
+the expected flange poses, from the calibration fixtures of Flexiv Sim Assets.

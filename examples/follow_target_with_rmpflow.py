@@ -16,7 +16,8 @@ import numpy as np
 
 logging.basicConfig(level=logging.INFO, format="[%(name)s] [%(levelname)s] %(message)s")
 
-# Root of this repo, which holds the flexiv_isaac package and the assets/ folder.
+# Root of this repo, which holds the flexiv_isaac package and, in assets/, the
+# robot USDs (the flexiv_sim_assets submodule).
 REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, REPO_DIR)
 
@@ -30,7 +31,7 @@ from flexiv_isaac.controllers.rmpflow_controller import RMPFlowController
 from flexiv_isaac.tasks import FollowTarget
 
 # The Enlight L, the robot the RMPflow controller's motion config describes.
-usd_path = os.path.join(REPO_DIR, "assets", "enlight_l", "enlight_l.usda")
+usd_path = os.path.join(REPO_DIR, "assets", "usd", "enlight_l", "enlight_l.usda")
 
 my_world = World(stage_units_in_meters=1.0)
 # Start the target in front of the robot. The default, above the base, is out of reach
@@ -64,5 +65,9 @@ while simulation_app.is_running():
             target_end_effector_orientation=observations[target_name]["orientation"],
         )
         articulation_controller.apply_action(actions)
+        # Hold the arm against gravity, as a Flexiv robot's controller does. RMPflow plans from
+        # the measured joints, so without it the arm settles centimeters short of the target,
+        # where the pull to the target balances the arm's weight.
+        my_flexiv.apply_torques(my_flexiv.gravity_torques)
 
 simulation_app.close()

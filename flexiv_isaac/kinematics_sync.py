@@ -2,104 +2,79 @@
 #
 # Pulls a robot's calibrated kinematics through Flexiv RDK. RDK's
 # Model.SyncKinematicsYAML() fills in a template YAML, the nominal kinematics of
-# the robot's model from flexiv_description, with the robot's own values.
+# the robot's model from flexiv_sim_assets (kinematics/<asset>.yaml), with the
+# robot's own values.
 #
 # Needs only PyYAML, and flexivrdk for the sync itself, so it also runs outside
 # Isaac Sim. Run as a script, it is the child process KinematicsSync starts:
-#   python kinematics_sync.py <robot_sn> <out_yaml>
+#   python kinematics_sync.py <robot_sn> <template_yaml> <out_yaml>
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 
 import yaml
 
-# The nominal kinematics templates, one per model at
-# config/<model dir>/default_kinematics.yaml
-FLEXIV_DESCRIPTION_REPO = "flexivrobotics/flexiv_description"
-FLEXIV_DESCRIPTION_BRANCH = "humble"
+# flexiv_sim_assets, the assets/ submodule of this repo, which holds the robot
+# USDs and their nominal kinematics templates
+BUNDLED_ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 
-# Models whose SimReady asset name and flexiv_description config dir do not
-# follow from the model by the default rules: (asset name, config dir).
-_MODEL_NAMES = {
-    "EnlightL": ("enlight_l", "Enlight-L"),
-    "EnlightLL": ("enlight_ll", "Enlight-LL"),
-}
-
-# Template entries to sync beyond what a model's template lists, by asset name.
-# SyncKinematicsYAML fills in only the entries the template lists, and the robot
-# has its arm adapters' calibration, but the Enlight-LL template lists only the
-# arms (ARM_1 / ARM_2). The adapters are added at their nominal pose (identity,
-# as in the model) so the sync fills them in too; entries the template already
-# lists are left as they are.
-_NOMINAL_ADAPTER = {"x": 0.0, "y": 0.0, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0}
-TEMPLATE_ADDITIONS_BY_MODEL = {
-    "enlight_ll": {
-        "EXT_AXIS": {
-            "left_arm_adapter": dict(_NOMINAL_ADAPTER),
-            "right_arm_adapter": dict(_NOMINAL_ADAPTER),
-        },
-    },
+# Models whose SimReady asset name does not follow from the model by the
+# default rule (asset_name_for_model)
+_ASSET_NAMES = {
+    "EnlightL": "enlight_l",
+    "EnlightLL": "enlight_ll",
 }
 
 
 def model_from_serial(robot_sn):
     """Model of a robot serial number: the part before the first '-', without
-    spaces, e.g. "Rizon 4s-123456" -> "Rizon4s", "Enlight L-zAVAA2" -> "EnlightL"."""
+    spaces, e.g. "Rizon 4s-123456" -> "Rizon4s", "Enlight L-123456" -> "EnlightL"."""
     return robot_sn.split("-")[0].strip().replace(" ", "")
+
+
+def robot_name_from_serial(robot_sn):
+    """Name of a robot in Isaac Sim, which allows neither spaces nor dashes, e.g.
+    "Enlight L-123456" -> "EnlightL_123456". Elements Studio displays serial numbers
+    with a space in the model name, so stripping spaces is required, not cosmetic.
+    This is also exactly how the plugin derives its own topic suffix."""
+    return robot_sn.replace(" ", "").replace("-", "_")
 
 
 def asset_name_for_model(model):
     """SimReady asset name of a model, e.g. "Rizon4s" -> "rizon_4s"."""
-    if model in _MODEL_NAMES:
-        return _MODEL_NAMES[model][0]
+    if model in _ASSET_NAMES:
+        return _ASSET_NAMES[model]
     return re.sub(r"(?<=[A-Za-z])(?=\d)", "_", model).lower()
 
 
-def description_dir_for_model(model):
-    """flexiv_description config dir of a model, e.g. "EnlightLL" -> "Enlight-LL"."""
-    return _MODEL_NAMES[model][1] if model in _MODEL_NAMES else model
-
-
-def nominal_template(model):
-    """The model's nominal kinematics template from flexiv_description, as YAML
-    text, with the entries of TEMPLATE_ADDITIONS_BY_MODEL added."""
-    url = (
-        f"https://raw.githubusercontent.com/{FLEXIV_DESCRIPTION_REPO}/"
-        f"{FLEXIV_DESCRIPTION_BRANCH}/config/{description_dir_for_model(model)}/"
-        f"default_kinematics.yaml"
+def template_path(asset, usd_path=None):
+    """The nominal kinematics template of an asset, e.g. "rizon_4s": the one in
+    the flexiv_sim_assets checkout the USD at usd_path comes from
+    (<checkout>/usd/<asset>/<asset>.usda), so a USD and its template always
+    match, or else the bundled one in assets/."""
+    candidates = []
+    if usd_path:
+        checkout = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(usd_path))))
+        candidates.append(os.path.join(checkout, "kinematics", f"{asset}.yaml"))
+    candidates.append(os.path.join(BUNDLED_ASSETS_DIR, "kinematics", f"{asset}.yaml"))
+    for path in candidates:
+        if os.path.isfile(path):
+            return os.path.abspath(path)
+    raise FileNotFoundError(
+        f"No kinematics template of [{asset}] in {candidates}. Is the assets/ submodule "
+        f"initialized? Run: git submodule update --init"
     )
-    try:
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            content = resp.read().decode("utf-8")
-    except Exception as e:  # noqa: BLE001 -- say which model and URL failed
-        raise RuntimeError(f"could not fetch the kinematics template of [{model}] from {url}: {e}")
-
-    additions = TEMPLATE_ADDITIONS_BY_MODEL.get(asset_name_for_model(model), {})
-    if not additions:
-        return content
-    doc = yaml.safe_load(content) or {}
-    kine = doc.get("kinematics") or {}
-    for section, entries in additions.items():
-        missing = {k: v for k, v in entries.items() if k not in (kine.get(section) or {})}
-        if section in kine:
-            kine[section] = {**(kine[section] or {}), **missing}
-        else:
-            # Prepend, as in the templates that carry it (e.g. MICO-Core's EXT_AXIS)
-            kine = {section: missing, **kine}
-    doc["kinematics"] = kine
-    return yaml.safe_dump(doc, sort_keys=False)
 
 
-def sync_kinematics_yaml(robot_sn, out_path):
-    """Write the robot's calibrated kinematics YAML to out_path: its model's
-    template, filled in by RDK. Returns the number of joints synced."""
-    with open(out_path, "w") as f:
-        f.write(nominal_template(model_from_serial(robot_sn)))
+def sync_kinematics_yaml(robot_sn, template, out_path):
+    """Write the robot's calibrated kinematics YAML to out_path: the template,
+    filled in by RDK. Returns the number of joints synced."""
+    shutil.copyfile(template, out_path)
     import flexivrdk
 
     robot = flexivrdk.Robot(robot_sn)
@@ -120,11 +95,12 @@ class KinematicsSync:
     caller keeps running while RDK connects and syncs. The bridge app needs this
     too because RDK fails to connect from inside the Isaac Sim process.
 
-    The YAML and the child's log go to a temporary directory, deleted once the
+    template is the robot's nominal kinematics template (template_path()). The
+    YAML and the child's log go to a temporary directory, deleted once the
     result is read.
     """
 
-    def __init__(self, robot_sn, timeout=60.0):
+    def __init__(self, robot_sn, template, timeout=60.0):
         self.robot_sn = robot_sn
         self._timeout = timeout
         self._start = time.monotonic()
@@ -133,7 +109,7 @@ class KinematicsSync:
         self._log_path = os.path.join(self._dir.name, "rdk.log")
         with open(self._log_path, "w") as log:
             self._proc = subprocess.Popen(
-                [sys.executable, os.path.abspath(__file__), robot_sn, self._yaml],
+                [sys.executable, os.path.abspath(__file__), robot_sn, template, self._yaml],
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
@@ -163,5 +139,5 @@ class KinematicsSync:
 
 
 if __name__ == "__main__":
-    n = sync_kinematics_yaml(sys.argv[1], sys.argv[2])
+    n = sync_kinematics_yaml(sys.argv[1], sys.argv[2], sys.argv[3])
     print(f"Synced {n} joints")

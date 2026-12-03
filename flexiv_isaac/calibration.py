@@ -98,8 +98,8 @@ def _dual_arm_chain(arm, section):
 # adapter, ARM_2 the one on the right adapter.
 CHAINS_BY_MODEL = {
     "enlight_ll": [
-        (("EXT_AXIS", "left_arm_adapter"), _dual_arm_chain("system1_left_arm", "ARM_1")),
-        (("EXT_AXIS", "right_arm_adapter"), _dual_arm_chain("system1_right_arm", "ARM_2")),
+        (("EXT_AXIS", "left_arm_adapter"), _dual_arm_chain("left_arm", "ARM_1")),
+        (("EXT_AXIS", "right_arm_adapter"), _dual_arm_chain("right_arm", "ARM_2")),
     ],
 }
 
@@ -319,6 +319,29 @@ def _set_joint_anchor(physics_layer, robot_name, joint_name, xyz, quat):
     r0.default = quat
 
 
+def _targets(spec, rel_name):
+    """The target paths of a relationship of a prim spec, [] if it has none."""
+    rel = spec.relationships.get(rel_name)
+    return list(rel.targetPathList.GetAddedOrExplicitItems()) if rel is not None else []
+
+
+def _arm_mount(physics_layer, robot_name, first_joint_name):
+    """(arm base link name, adapter joint name) of an arm whose first joint hangs
+    on a link of its own, the arm's base link, which a fixed joint, the arm
+    adapter, holds to the body the arms are mounted on. None when the first joint
+    hangs on that body directly."""
+    joint = physics_layer.GetPrimAtPath(f"/{robot_name}/Physics/{first_joint_name}")
+    if joint is None:
+        return None
+    parents = _targets(joint, "physics:body0")
+    if len(parents) != 1:
+        return None
+    for spec in physics_layer.GetPrimAtPath(f"/{robot_name}/Physics").nameChildren:
+        if spec.typeName == "PhysicsFixedJoint" and _targets(spec, "physics:body1") == parents:
+            return parents[0].name, spec.name
+    return None
+
+
 def _kine_entry(kine, key):
     """Look up a template entry by its key: a joint name, or a (section, name)
     path for a template that groups joints, e.g. ("ARM_1", "joint1")."""
@@ -369,6 +392,7 @@ def apply_calibration(base_layer, physics_layer, robot_name, kine):
     updated = 0
     for mount_key, joints in chains_for_model(robot_name):
         world = Gf.Matrix4d(1.0)
+        arm_mount = None
         if mount_key is not None:
             m = _kine_entry(kine, mount_key)
             if m is None:
@@ -377,14 +401,23 @@ def apply_calibration(base_layer, physics_layer, robot_name, kine):
                     f"the arm mount this robot's calibration needs"
                 )
             mount_xyz = (float(m["x"]), float(m["y"]), float(m["z"]))
-            world = joint_local_matrix(
-                mount_xyz, rpy_to_quatf(float(m["roll"]), float(m["pitch"]), float(m["yaw"]))
-            )
+            mount_quat = rpy_to_quatf(float(m["roll"]), float(m["pitch"]), float(m["yaw"]))
+            world = joint_local_matrix(mount_xyz, mount_quat)
             _logger.debug(
                 f"{_kine_key_name(mount_key)}: xyz=({mount_xyz[0]:.6g}, "
                 f"{mount_xyz[1]:.6g}, {mount_xyz[2]:.6g})"
             )
-        first = True
+            # An arm with a base link of its own: the arm adapter, the fixed joint
+            # that holds the base link to the body, takes the mount, and the arm's
+            # first joint keeps its own origin on the base link.
+            arm_mount = _arm_mount(physics_layer, robot_name, joints[0][2])
+            if arm_mount is not None:
+                base_link, adapter = arm_mount
+                _set_link_world_xform(base_layer, robot_name, base_link, world)
+                _refresh_link_srt(base_layer, robot_name, base_link, mount_xyz, mount_quat)
+                _set_joint_anchor(physics_layer, robot_name, adapter, mount_xyz, mount_quat)
+                updated += 1
+        first = arm_mount is None
         for yaml_name, link_rel_path, joint_name, fixed_pre in joints:
             j = _kine_entry(kine, yaml_name)
             name = _kine_key_name(yaml_name)
@@ -408,10 +441,10 @@ def apply_calibration(base_layer, physics_layer, robot_name, kine):
                 world = local * world
                 # The joint anchor is relative to the parent body: the previous
                 # link, so the local origin, except for the first joint of a
-                # mounted chain, whose parent is the body the arms are mounted on
-                # and whose anchor takes the mount too. That body is fixed to the
-                # robot root at identity (system1_system_mount_joint), so the
-                # chain's world transform is also its pose on that body.
+                # mounted chain that hangs on the body the arms are mounted on,
+                # with no arm base link between, whose anchor takes the mount too.
+                # That body is fixed to the robot root at identity, so the chain's
+                # world transform is also its pose on that body.
                 anchor_xyz, anchor_quat = xyz, quat
                 if first and mount_key is not None:
                     anchor_xyz, anchor_quat = _matrix_to_xyz_quatf(world)

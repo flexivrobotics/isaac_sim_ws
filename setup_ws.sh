@@ -27,10 +27,18 @@ Options:
   -v, --plugin-version VER  Install exactly this flexivsimplugin version. By
                             default, the newest patch release in the
                             COMPATIBLE_SIM_PLUGIN_VER line the bridge app pins,
-                            e.g. 2.2.x, is installed.
-  -t, --test-pypi           Install flexivsimplugin and flexivrdk from the PyPI
-                            test server instead of the real one. Use for a
-                            release candidate that has not been published yet.
+                            e.g. 2.1.x, is installed.
+  -r, --rdk-version VER     Install exactly this flexivrdk version. By default,
+                            the newest release in the COMPATIBLE_RDK_VER line
+                            the bridge app pins, e.g. 2.1.x, is installed. Each
+                            Elements Studio version needs its own RDK release:
+                            see README.md.
+  --rdk-test-pypi           Install flexivrdk from the PyPI test server instead
+                            of the real one. Use for a release candidate that
+                            has not been published yet.
+  --plugin-test-pypi        Same for flexivsimplugin. The test server also holds
+                            its dev builds, so the newest one, not the release,
+                            is installed unless --plugin-version pins it.
   -h, --help                Show this help and exit.
 
 Isaac Sim root auto-detection, in order:
@@ -43,16 +51,25 @@ USAGE
 # Parse arguments
 ISAAC_ROOT=""
 PLUGIN_VER=""
-USE_TEST_PYPI=false
+RDK_VER=""
+RDK_TEST_PYPI=false
+PLUGIN_TEST_PYPI=false
 while [ "$#" -gt 0 ]; do
     case "$1" in
         -v|--plugin-version)
             if [ "$#" -lt 2 ]; then
-                echo "Error: $1 needs a version, e.g. $1 2.2.0" >&2
+                echo "Error: $1 needs a version, e.g. $1 2.1.0" >&2
                 exit 1
             fi
             PLUGIN_VER="$2"; shift 2 ;;
-        -t|--test-pypi)      USE_TEST_PYPI=true; shift ;;
+        -r|--rdk-version)
+            if [ "$#" -lt 2 ]; then
+                echo "Error: $1 needs a version, e.g. $1 2.1.0" >&2
+                exit 1
+            fi
+            RDK_VER="$2"; shift 2 ;;
+        --rdk-test-pypi)     RDK_TEST_PYPI=true; shift ;;
+        --plugin-test-pypi)  PLUGIN_TEST_PYPI=true; shift ;;
         -h|--help)           usage; exit 0 ;;
         -*)                  echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
         *)
@@ -88,8 +105,30 @@ if [ ! -x "$ISAAC_ROOT/python.sh" ]; then
     exit 1
 fi
 
-# Take the plugin and RDK release lines from the bridge app unless a plugin
-# version was given, so there is a single source of truth for which versions this
+# The robot models (USD) and their kinematics templates are flexiv_sim_assets,
+# the submodule at assets/. A plain `git clone` without --recurse-submodules, or
+# a GitHub source archive, leaves assets/ empty. Fetch it when this is a
+# writable git clone (natively); the container mounts the workspace read-only,
+# so there launch_isaac_sim.sh fetches it on the host.
+if [ ! -d "$SCRIPT_PATH/assets/usd" ] && command -v git >/dev/null 2>&1 \
+        && [ -w "$SCRIPT_PATH" ] && git -C "$SCRIPT_PATH" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "Fetching the robot models (the assets/ submodule) ..."
+    git -C "$SCRIPT_PATH" submodule update --init assets
+fi
+if [ ! -d "$SCRIPT_PATH/assets/usd" ]; then
+    cat >&2 <<MISSING
+Error: $SCRIPT_PATH/assets/ has no robot models. It is the flexiv_sim_assets
+submodule (https://github.com/flexivrobotics/flexiv_sim_assets). Fetch it on the
+host, from the root of this repo:
+    git submodule update --init
+Without git, e.g. from a source archive, download the flexiv_sim_assets release
+named in README.md and unpack it into assets/.
+MISSING
+    exit 1
+fi
+
+# Take the plugin and RDK release lines from the bridge app unless a version
+# was given, so there is a single source of truth for which versions this
 # workspace expects. Installing the newest patch release in a line picks up fixes.
 bridge_app=$SCRIPT_PATH/examples/flexiv_isaac_bridge_app.py
 release_line() {
@@ -106,21 +145,32 @@ if [ -n "$PLUGIN_VER" ]; then
 else
     PLUGIN_SPEC="flexivsimplugin==$(release_line COMPATIBLE_SIM_PLUGIN_VER).*"
 fi
-RDK_SPEC="flexivrdk==$(release_line COMPATIBLE_RDK_VER).*"
+if [ -n "$RDK_VER" ]; then
+    RDK_SPEC="flexivrdk==$RDK_VER"
+else
+    RDK_SPEC="flexivrdk==$(release_line COMPATIBLE_RDK_VER).*"
+fi
 
 # Install into Isaac Sim's bundled interpreter, not a separate venv -- python.sh
-# is what actually runs the examples.
-echo "Installing $PLUGIN_SPEC $RDK_SPEC ..."
-if $USE_TEST_PYPI; then
-    # Only the plugin and RDK are test builds, so real PyPI stays available for
-    # their deps.
-    "$ISAAC_ROOT/python.sh" -m pip install --upgrade \
-        --index-url https://test.pypi.org/simple/ \
-        --extra-index-url https://pypi.org/simple/ \
-        "$PLUGIN_SPEC" "$RDK_SPEC"
-else
-    "$ISAAC_ROOT/python.sh" -m pip install --upgrade "$PLUGIN_SPEC" "$RDK_SPEC"
-fi
+# is what actually runs the examples. Each package is installed on its own, as each
+# may come from a different server.
+pip_install() {
+    local from_test_pypi=$1 spec=$2
+    if $from_test_pypi; then
+        echo "Installing $spec from the PyPI test server ..."
+        # Only the package itself is a test build, so real PyPI stays available
+        # for its deps.
+        "$ISAAC_ROOT/python.sh" -m pip install --upgrade \
+            --index-url https://test.pypi.org/simple/ \
+            --extra-index-url https://pypi.org/simple/ \
+            "$spec"
+    else
+        echo "Installing $spec ..."
+        "$ISAAC_ROOT/python.sh" -m pip install --upgrade "$spec"
+    fi
+}
+pip_install "$PLUGIN_TEST_PYPI" "$PLUGIN_SPEC"
+pip_install "$RDK_TEST_PYPI" "$RDK_SPEC"
 
 # Confirm the interpreter can actually import what was just installed, so a
 # broken wheel is caught here rather than part-way into an Isaac Sim launch.

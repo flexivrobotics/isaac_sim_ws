@@ -10,9 +10,12 @@
 # bundled enlight_ll USD mounts both arms at the origin, where they overlap. The bridge app moves
 # them to where the robot has them once it connects and pulls the robot's calibration.
 # The `usd` and `env_usd` paths may be absolute, or relative to the root of this repo.
+# The robot USDs are flexiv_sim_assets, the assets/ submodule, at the release this workspace is
+# tested with. To use another release, point `usd` at a checkout of it, e.g.
+# /path/to/flexiv_sim_assets/usd/<robot>/<robot>.usda; its kinematics/ calibrates the robot.
 robots:
   - serial_number: "Enlight LL-000001" # Serial number of robot 1
-    usd: "assets/enlight_ll/enlight_ll.usda" # Robot 1 USD
+    usd: "assets/usd/enlight_ll/enlight_ll.usda" # Robot 1 USD
     position:                     # Position in world frame to put robot 1
       x: 0.0
       y: 0.0
@@ -32,7 +35,7 @@ robots:
   # More robots ...
 
 # Empty environment (ground plane only), so a robot at the origin sits correctly on the floor.
-env_usd: "assets/empty_env.usd"
+env_usd: "examples/assets/empty_env.usd"
 
 # Enable GPU dynamics. Use this argument if any object in the scene requires GPU for dynamics computation.
 # For example, deformable body material and SDF mesh collider.

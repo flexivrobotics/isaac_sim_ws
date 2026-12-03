@@ -29,21 +29,29 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # The flexiv_isaac package, at the root of this repo
-sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..", "..", "..")))
+_REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, _REPO_ROOT)
+
+# flexiv_sim_assets, the assets/ submodule: the robot USDs, and the calibration
+# fixtures every simulator workspace shares
+_USD_DIR = os.path.join(_REPO_ROOT, "assets", "usd")
+FIXTURES = os.path.join(_REPO_ROOT, "assets", "calibration_examples")
+# Each example's flange poses at a few joint positions; case 0 is at zero, the
+# pose a USD is authored in
+EXPECTED_FK = os.path.join(FIXTURES, "expected_fk.yaml")
 
 # The example calibrated kinematics pulled from a real robot via RDK
 # (Model.SyncKinematicsYAML). Structure/joint names are asserted below.
-EXAMPLE_YAML = os.path.join(HERE, "Rizon4_calibrated_kinematics.example.yaml")
+EXAMPLE_YAML = os.path.join(FIXTURES, "Rizon4_calibrated_kinematics.example.yaml")
 
 # The reference calibrated URDF for the example robot (RDK Model.SyncURDF).
-REFERENCE_URDF = os.path.join(HERE, "Rizon4_calibrated.example.urdf")
+REFERENCE_URDF = os.path.join(FIXTURES, "Rizon4_calibrated.example.urdf")
 
 # Base USD to apply the calibration onto. The example robot (hardware type A02LS-P2) is
-# a Rizon4s, so the calibration is applied onto the in-repo rizon_4s asset (which
-# is tracked, so it is available in CI). Override with BASE_USD_ENV if needed.
+# a Rizon4s, so the calibration is applied onto the rizon_4s asset. Override with
+# BASE_USD_ENV if needed.
 BASE_USD_ENV = "CALIBRATION_TEST_BASE_USD"
-_REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-DEFAULT_BASE_USD = os.path.join(_REPO_ROOT, "assets", "rizon_4s", "rizon_4s.usda")
+DEFAULT_BASE_USD = os.path.join(_USD_DIR, "rizon_4s", "rizon_4s.usda")
 
 EXPECTED_JOINTS = [
     "joint1",
@@ -59,11 +67,11 @@ REQUIRED_FIELDS = {"x", "y", "z", "roll", "pitch", "yaw"}
 
 # The Enlight LL example: a simulated robot's calibrated kinematics (synced with
 # the EXT_AXIS arm adapters) and the URDF its controller generated, applied onto
-# the in-repo enlight_ll asset.
-LL_EXAMPLE_YAML = os.path.join(HERE, "EnlightLL_calibrated_kinematics.example.yaml")
-LL_REFERENCE_URDF = os.path.join(HERE, "EnlightLL_calibrated.example.urdf")
+# the enlight_ll asset.
+LL_EXAMPLE_YAML = os.path.join(FIXTURES, "EnlightLL_calibrated_kinematics.example.yaml")
+LL_REFERENCE_URDF = os.path.join(FIXTURES, "EnlightLL_calibrated.example.urdf")
 LL_BASE_USD_ENV = "CALIBRATION_TEST_LL_BASE_USD"
-LL_DEFAULT_BASE_USD = os.path.join(_REPO_ROOT, "assets", "enlight_ll", "enlight_ll.usda")
+LL_DEFAULT_BASE_USD = os.path.join(_USD_DIR, "enlight_ll", "enlight_ll.usda")
 LL_EXPECTED_JOINTS = [("EXT_AXIS", "left_arm_adapter"), ("EXT_AXIS", "right_arm_adapter")] + [
     (arm, j) for arm in ("ARM_1", "ARM_2") for j in EXPECTED_JOINTS
 ]
@@ -105,11 +113,54 @@ def make_rotated_ll_example(workdir):
     return out_yaml, out_urdf
 
 
-# (name, example YAML, expected joints, reference URDF, base USD env var, default base USD)
+# (name, example YAML, expected joints, reference URDF, base USD env var, default base USD,
+#  robot in EXPECTED_FK or None)
 CASES = [
-    ("Rizon 4s", EXAMPLE_YAML, EXPECTED_JOINTS, REFERENCE_URDF, BASE_USD_ENV, DEFAULT_BASE_USD),
-    ("Enlight LL", LL_EXAMPLE_YAML, LL_EXPECTED_JOINTS, LL_REFERENCE_URDF, LL_BASE_USD_ENV, LL_DEFAULT_BASE_USD),
+    ("Rizon 4s", EXAMPLE_YAML, EXPECTED_JOINTS, REFERENCE_URDF, BASE_USD_ENV, DEFAULT_BASE_USD,
+     "rizon_4s"),
+    ("Enlight LL", LL_EXAMPLE_YAML, LL_EXPECTED_JOINTS, LL_REFERENCE_URDF, LL_BASE_USD_ENV,
+     LL_DEFAULT_BASE_USD, "enlight_ll"),
 ]
+
+# The flange prim of each arm in EXPECTED_FK, by robot
+FLANGE_PRIMS = {
+    "rizon_4s": {"flange": "flange"},
+    "enlight_ll": {"ARM_1": "left_arm_flange", "ARM_2": "right_arm_flange"},
+}
+
+
+def check_expected_fk(usd_path, robot):
+    """Check a calibrated USD's flanges against the shared expected FK of its
+    example, at zero joint positions: the authored pose. Raises if one is off."""
+    from pxr import Usd, UsdGeom
+
+    with open(EXPECTED_FK) as f:
+        case = yaml.safe_load(f)[robot]["cases"][0]
+    if any(case["q"].values()):
+        raise ValueError(f"{EXPECTED_FK}: {robot}'s first case is not at zero joint positions")
+    stage = Usd.Stage.Open(usd_path)
+    root = stage.GetDefaultPrim()
+    cache = UsdGeom.XformCache()
+    root_inverse = cache.GetLocalToWorldTransform(root).GetInverse()
+    for arm, prim_name in FLANGE_PRIMS[robot].items():
+        prims = [p for p in Usd.PrimRange(root) if p.GetName() == prim_name]
+        if len(prims) != 1:
+            raise AssertionError(f"[{usd_path}] has {len(prims)} prims named [{prim_name}]")
+        # USD matrices are row-vector: the root-relative pose is M_prim * M_root^-1
+        pose = cache.GetLocalToWorldTransform(prims[0]) * root_inverse
+        expected = case["flange"][arm]
+        xyz = pose.ExtractTranslation()
+        linear = max(abs(xyz[i] - expected["xyz"][i]) for i in range(3))
+        q = pose.ExtractRotationQuat()
+        wxyz = [q.GetReal(), *q.GetImaginary()]
+        angular = min(max(abs(a - b) for a, b in zip(wxyz, expected["quat_wxyz"])),
+                      max(abs(a + b) for a, b in zip(wxyz, expected["quat_wxyz"])))
+        if linear > 1e-5 or angular > 1e-5:
+            raise AssertionError(
+                f"[{robot}] {arm} flange is {linear:.3g} m / {angular:.3g} (quaternion) from "
+                f"{EXPECTED_FK}"
+            )
+    print(f"[ci] OK: the flanges match {os.path.basename(EXPECTED_FK)}.")
 
 
 def _entry(kine, joint):
@@ -146,8 +197,10 @@ def check_example_yaml(example_yaml, expected_joints):
     print(f"[ci] OK: {len(expected_joints)} joints, all fields present & numeric.")
 
 
-def run_full_verification(example_yaml, reference_urdf, base_usd_env, default_base_usd):
-    """Apply the example YAML to a base USD and verify against the reference URDF.
+def run_full_verification(example_yaml, reference_urdf, base_usd_env, default_base_usd,
+                          fk_robot=None):
+    """Apply the example YAML to a base USD and verify against the reference URDF,
+    and against the shared expected FK of fk_robot (unless None).
 
     Returns True if it ran and passed, False if it was skipped for missing inputs.
     Raises (non-zero exit) if it ran and FAILED.
@@ -166,9 +219,9 @@ def run_full_verification(example_yaml, reference_urdf, base_usd_env, default_ba
 
     # Apply the example YAML to a per-robot copy of the base USD, then verify
     # against the reference URDF. The applier is imported as a module and its
-    # functions called directly, since the example YAML is already a template and
-    # needs no flexiv_description resolution. Imported lazily so the YAML
-    # validation above still runs without usd-core.
+    # functions called directly, since the example YAML is already filled in and
+    # needs no RDK. Imported lazily so the YAML validation above still runs
+    # without usd-core.
     import importlib.util
     import shutil
     import subprocess
@@ -182,8 +235,8 @@ def run_full_verification(example_yaml, reference_urdf, base_usd_env, default_ba
     cal = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cal)
 
-    # Stage the base asset in a temp dir so materialize_per_robot_usd writes its
-    # sibling copy there, never into the repo's asset tree.
+    # Stage the base asset in a temp dir, and write the per-robot copy there too,
+    # never into the repo.
     workdir = tempfile.mkdtemp(prefix="calib_ci_")
     src_model_dir = os.path.dirname(os.path.abspath(base_usd))
     tmp_model_dir = os.path.join(workdir, os.path.basename(src_model_dir))
@@ -191,7 +244,7 @@ def run_full_verification(example_yaml, reference_urdf, base_usd_env, default_ba
     tmp_base_usd = os.path.join(tmp_model_dir, os.path.basename(base_usd))
 
     print(f"[ci] Applying example calibration to a copy of [{base_usd}] ...", flush=True)
-    out_usd = cal.materialize_per_robot_usd(tmp_base_usd, "calibration-ci-test")
+    out_usd = cal.materialize_per_robot_usd(tmp_base_usd, "calibration-ci-test", workdir)
     cal.apply_calibration_to_usd(out_usd, example_yaml)
 
     print("[ci] Verifying calibrated USD against reference URDF ...")
@@ -204,6 +257,8 @@ def run_full_verification(example_yaml, reference_urdf, base_usd_env, default_ba
         reference_urdf,
     ]
     subprocess.run(verify_cmd, check=True)  # non-zero exit propagates as failure
+    if fk_robot:
+        check_expected_fk(out_usd, fk_robot)
     print("[ci] Full verification PASSED.")
 
     run_stage_verification(cal, example_yaml, reference_urdf, base_usd, workdir)
@@ -269,12 +324,14 @@ def main():
     rotated_yaml, rotated_urdf = make_rotated_ll_example(tempfile.mkdtemp(prefix="calib_ci_"))
     cases = CASES + [
         ("Enlight LL, rotated arm mounts", rotated_yaml, LL_EXPECTED_JOINTS, rotated_urdf,
-         LL_BASE_USD_ENV, LL_DEFAULT_BASE_USD),
+         LL_BASE_USD_ENV, LL_DEFAULT_BASE_USD, None),
     ]
-    for name, example_yaml, expected_joints, reference_urdf, base_usd_env, default_base_usd in cases:
+    for (name, example_yaml, expected_joints, reference_urdf, base_usd_env, default_base_usd,
+         fk_robot) in cases:
         print(f"[ci] ===== {name} =====")
         check_example_yaml(example_yaml, expected_joints)
-        ran = run_full_verification(example_yaml, reference_urdf, base_usd_env, default_base_usd)
+        ran = run_full_verification(example_yaml, reference_urdf, base_usd_env, default_base_usd,
+                                    fk_robot)
         if not ran:
             print(
                 "[ci] Verification step skipped (a required input was missing); "

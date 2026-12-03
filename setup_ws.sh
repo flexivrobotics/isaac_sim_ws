@@ -1,5 +1,5 @@
 #!/bin/bash
-# Set up Flexiv's Isaac Sim workspace: install flexivsimplugin and flexivrdk into
+# Set up Flexiv Isaac Sim: install flexivsimplugin and flexivrdk into
 # Isaac Sim's bundled Python. The bridge app uses RDK to pull each robot's
 # calibration. The examples run from this repo, so nothing is copied into
 # Isaac Sim.
@@ -108,7 +108,7 @@ fi
 # The robot models (USD) and their kinematics templates are flexiv_sim_assets,
 # the submodule at assets/. A plain `git clone` without --recurse-submodules, or
 # a GitHub source archive, leaves assets/ empty. Fetch it when this is a
-# writable git clone (natively); the container mounts the workspace read-only,
+# writable git clone (natively); the container mounts the repo read-only,
 # so there launch_isaac_sim.sh fetches it on the host.
 if [ ! -d "$SCRIPT_PATH/assets/usd" ] && command -v git >/dev/null 2>&1 \
         && [ -w "$SCRIPT_PATH" ] && git -C "$SCRIPT_PATH" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -129,7 +129,7 @@ fi
 
 # Take the plugin and RDK release lines from the bridge app unless a version
 # was given, so there is a single source of truth for which versions this
-# workspace expects. Installing the newest patch release in a line picks up fixes.
+# release expects. Installing the newest patch release in a line picks up fixes.
 bridge_app=$SCRIPT_PATH/examples/flexiv_isaac_bridge_app.py
 release_line() {
     local line

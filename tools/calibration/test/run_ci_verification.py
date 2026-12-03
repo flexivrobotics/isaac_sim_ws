@@ -33,7 +33,7 @@ _REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, _REPO_ROOT)
 
 # flexiv_sim_assets, the assets/ submodule: the robot USDs, and the calibration
-# fixtures every simulator workspace shares
+# fixtures of every simulator Flexiv Sim Assets supports
 _USD_DIR = os.path.join(_REPO_ROOT, "assets", "usd")
 FIXTURES = os.path.join(_REPO_ROOT, "assets", "calibration_examples")
 # Each example's flange poses at a few joint positions; case 0 is at zero, the

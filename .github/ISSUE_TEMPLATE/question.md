@@ -20,7 +20,7 @@ You can find the complete documentation of NVIDIA Isaac Sim [here](https://docs.
 
 You can [contact Flexiv](https://www.flexiv.com/contact) to seek technical support and explore turnkey solution options.
 
-## Is this related to a specific version of Isaac Sim Workspace?
+## Is this related to a specific version of Flexiv Isaac Sim?
 
 If yes, please specify.
 

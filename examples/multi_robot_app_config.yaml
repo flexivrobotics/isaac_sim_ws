@@ -5,7 +5,7 @@
 # Add or remove [serial_number] blocks to control which robots are added to the scene.
 # Set each robot's `serial_number` to match the simulated robots you created in Flexiv Elements Studio.
 # The `usd` and `env_usd` paths may be absolute, or relative to the root of this repo.
-# The robot USDs are flexiv_sim_assets, the assets/ submodule, at the release this workspace is
+# The robot USDs are flexiv_sim_assets, the assets/ submodule, at the release this repo is
 # tested with. To use another release, point `usd` at a checkout of it, e.g.
 # /path/to/flexiv_sim_assets/usd/<robot>/<robot>.usda; its kinematics/ calibrates the robot.
 robots:

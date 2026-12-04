@@ -43,9 +43,9 @@ Isaac Sim runs natively or in its container, see [Setup](#setup), on a computer 
 
 Each release of Flexiv Isaac Sim works with specific versions of Flexiv Elements Studio, Flexiv Sim Plugin, Flexiv RDK and Flexiv Sim Assets, listed in the COMPATIBILITY section of its [release notes](https://github.com/flexivrobotics/isaac_sim_ws/releases). The [Flexiv SDK compatibility](https://flexivrobotics.github.io/flexiv_sdk_compatibility/) page lists the Elements Studio versions of each Flexiv Sim Plugin and Flexiv RDK release, to help pick versions that work together.
 
-This `v2.x` branch is the release line for Elements Studio v3E.x, which simulates the Enlight and MICO series. For Elements Studio v3.11.x, which simulates the Rizon and AICO series, use the `v1.x` branch. For an earlier release, check out its release tag, e.g. `git checkout v1.5.0`.
+This `v2.x` branch is the release line for Elements Studio v3E.x, which simulates the Enlight and MICO series. Its latest release is for Elements Studio v3E.2. For Elements Studio v3E.1, check out the release for it: `git checkout v2.1.0`. For Elements Studio v3.11.x, which simulates the Rizon and AICO series, use the `v1.x` branch. For an earlier release, check out its release tag, e.g. `git checkout v1.5.0`.
 
-Of the robots in this repo, Elements Studio v3E.1 simulates the Enlight L only. Its later packages also include the Enlight LL's and the MICO series' controllers, but can't create a simulation of them, so their configuration files here are untested with v3E.1.
+Elements Studio v3E.2 simulates every robot in this repo: the Enlight L, the Enlight LL, and the MICO Core, Plus and Ultra. A MICO has to start at the home pose of Elements Studio v3E.2's controller, which `examples/mico_app_config.yaml` sets with `initial_q`.
 
 
 ## Demos
@@ -69,9 +69,9 @@ https://github.com/user-attachments/assets/7462a9bd-3cfd-40cc-95f7-b4fda0a74f30
 
 ## Pre-requisites
 
-Before using Flexiv Isaac Sim, install Flexiv Elements Studio v3E.1 and
+Before using Flexiv Isaac Sim, install Flexiv Elements Studio v3E.2 and
 create a simulated robot by following
-[Flexiv Elements Studio Setup](https://github.com/flexivrobotics/flexiv_sim_plugin/blob/v2.1.0/docs/elements_studio_setup.md).
+[Flexiv Elements Studio Setup](https://github.com/flexivrobotics/flexiv_sim_plugin/blob/v2.2.0/docs/elements_studio_setup.md).
 
 Elements Studio runs on Ubuntu 22.04 only. On a newer Ubuntu, run it in a container instead of installing it, see [Run Elements Studio in a container](#run-elements-studio-in-a-container).
 
@@ -139,13 +139,13 @@ Flexiv Isaac Sim runs against either a natively installed Isaac Sim or the Isaac
 
    The container runs with `--rm`, so everything installed inside it is discarded on exit. Re-run this step after each launch; it takes seconds once the wheel is cached.
 
-> The container runs on the host network, because the plugin discovers Elements Studio over DDS multicast discovery, which does not cross Docker's default bridge network. On the default network the Bridge App starts normally but never connects.
+> The container runs on the host network, because the plugin discovers Elements Studio over Zenoh multicast scouting, which does not cross Docker's default bridge network. On the default network the Bridge App starts normally but never connects.
 
 If you used an earlier release of this repo, its files installed into Isaac Sim are no longer used, and the Python package `isaacsim.robot.manipulators.examples.flexiv` is now `flexiv_isaac`.
 
-The setup installs the newest 2.1.x release of `flexivsimplugin`, the release line this release supports, so re-running it picks up plugin bug fixes. To install a specific version instead, pass it with `--plugin-version`, e.g. `--plugin-version 2.1.0`.
+The setup installs the newest 2.2.x release of `flexivsimplugin`, the release line this release supports, so re-running it picks up plugin bug fixes. To install a specific version instead, pass it with `--plugin-version`, e.g. `--plugin-version 2.2.0`.
 
-Flexiv RDK only connects to the Elements Studio version it was released for. The setup installs the newest 2.1.x release, 2.1.0, which is for Elements Studio v3E.1. To install a specific version instead, pass it with `--rdk-version`. With the wrong release, RDK fails with "Version of this client is incompatible with robot", and the Bridge App keeps the robot's nominal kinematics.
+Flexiv RDK only connects to the Elements Studio version it was released for. The setup installs the newest 2.2.x release, which is for Elements Studio v3E.2. To install a specific version instead, pass it with `--rdk-version`. With the wrong release, RDK fails with "Version of this client is incompatible with robot", and the Bridge App keeps the robot's nominal kinematics.
 
 ## Verify setup
 
@@ -192,6 +192,14 @@ Drive the robot through RDK, with Remote Mode still on. [tools/rdk/joint_swing.p
 
     <isaac_sim_root_dir>/python.sh tools/rdk/joint_swing.py "Enlight L-123456" --amplitude 6 --cycles 3
 
+To check force control, [tools/rdk/contact_force_check.py](tools/rdk/contact_force_check.py) presses the flange of the robot's first arm on the ground with 10 N, and checks the contact force Elements Studio measures. Run it on a robot without tools:
+
+    <isaac_sim_root_dir>/python.sh tools/rdk/contact_force_check.py "Enlight L-123456"
+
+A MICO Plus's flange can't reach the ground, so it presses on a table instead. Start the app with `env_usd: "examples/assets/mico_plus_table_env.usda"` in `mico_app_config.yaml`, which adds the table below the left flange, and give the check the table's height:
+
+    <isaac_sim_root_dir>/python.sh tools/rdk/contact_force_check.py "MICO Plus-123456" --surface-z 0.312
+
 In Remote Mode, Elements Studio's jogging and free-drive controls are disabled, so drive the robot through RDK, see [Control the simulated robot(s) programmatically](#control-the-simulated-robots-programmatically).
 
 ## After the first run
@@ -215,6 +223,7 @@ Alternatively, you can leave the simulated robot running and just restart the Is
 A dual-arm robot, such as Enlight LL, MICO Core, MICO Plus or MICO Ultra, is **one** robot: one serial number and one controller drive both arms and any waist joints (external robot axes). So it is a single robot block in the configuration file, not two, and it needs only one Elements Studio.
 
 1. Edit the configuration file `examples/mico_app_config.yaml`: set `serial_number` to the simulated robot you created in Elements Studio, and `usd` to the USD of the same model.
+   Keep its `initial_q`: Elements Studio v3E.2's controller starts a MICO at that home pose, not at the one authored in the USD, and stops when the robot starts elsewhere. For a MICO Core, which has no waist, leave out the first two values.
    For an Enlight LL, use `enlight_ll_app_config.yaml` instead. Where its two arms are mounted is part of the robot's calibration, so the bundled `enlight_ll` USD has both arms at the origin, overlapping, until the app [calibrates the robot](#robot-calibration) once it connects.
 2. Start Flexiv-Isaac Bridge App using configurations in `mico_app_config.yaml` (or `enlight_ll_app_config.yaml`):
 

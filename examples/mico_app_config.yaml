@@ -24,12 +24,14 @@ robots:
       x: 0.0
       y: 0.0
       z: 0.0
-    # Optional initial joint positions [rad], one per joint in controller order (waist joints first,
-    # then the left arm, then the right arm). Defaults to the home pose authored in the USD, which is
-    # the home pose the controller starts from.
-    # initial_q: [0.0, 0.0,
-    #             0.0, -0.698, 0.0, 1.571, 0.0, -0.873, 0.0,
-    #             0.0, 0.698, 0.0, -1.571, 0.0, 0.873, 0.0]
+    # Initial joint positions [rad], one per joint in controller order (waist joints first, then
+    # the left arm, then the right arm). Without it, the robot starts at the home pose authored in
+    # its USD. Elements Studio v3E.2's controller starts a MICO at the home pose below instead, and
+    # stops on a predicted self-collision when the robot starts elsewhere, so keep it. For a MICO
+    # Core, which has no waist, leave out the two waist values.
+    initial_q: [0.0, 0.0,
+                0.0, -0.6981317, 0.0, 1.5707963, 0.0, -0.8726646, 0.0,
+                0.0, 0.6981317, 0.0, -1.5707963, 0.0, 0.8726646, 0.0]
     # Optional joint order override. By default it is derived from the USD the same way the
     # controller derives it from the URDF; set it only if the two disagree.
     # joint_order: [body_joint1, body_joint2,
@@ -63,6 +65,9 @@ robots:
 
 # Empty environment (ground plane only), so a robot at the origin sits correctly on the floor.
 env_usd: "examples/assets/empty_env.usd"
+# For the contact check of tools/rdk/contact_force_check.py on a MICO Plus, use
+# "examples/assets/mico_plus_table_env.usda" instead: the empty environment with a table below
+# the left flange, which can't reach the ground. Remove the tools for the check.
 
 # Enable GPU dynamics. Use this argument if any object in the scene requires GPU for dynamics computation.
 # For example, deformable body material and SDF mesh collider.

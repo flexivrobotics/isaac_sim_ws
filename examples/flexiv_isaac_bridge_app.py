@@ -8,14 +8,14 @@
 #
 
 # App version
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 
 # Compatible flexivsimplugin release line: any patch release in it works, e.g.
-# 2.1.0 or 2.1.1, so plugin fixes need no new release of this app
-COMPATIBLE_SIM_PLUGIN_VER = "2.1"
+# 2.2.0 or 2.2.1, so plugin fixes need no new release of this app
+COMPATIBLE_SIM_PLUGIN_VER = "2.2"
 
 # Compatible flexivrdk release line, for pulling each robot's calibration
-COMPATIBLE_RDK_VER = "2.1"
+COMPATIBLE_RDK_VER = "2.2"
 
 import os
 import sys
@@ -316,7 +316,8 @@ class BridgeRunner(object):
             )
 
             # Initial joint positions [rad] in controller order. Without `initial_q`, start at the
-            # home pose authored in the USD, the same SRDF home pose the controller starts from.
+            # home pose authored in the USD, the SRDF home pose the controller starts from. Where the
+            # controller starts elsewhere, e.g. a MICO on Elements Studio v3E.2, the config sets it.
             initial_q = r.get("initial_q")
             if initial_q is None:
                 home_q = usd_home_joint_positions(prim_path, robot.joint_names)

@@ -71,6 +71,26 @@ Before using Flexiv Isaac Sim, install Flexiv Elements Studio and
 create a simulated robot by following
 [Flexiv Elements Studio Setup](https://github.com/flexivrobotics/flexiv_sim_plugin/blob/v1.x/docs/elements_studio_setup.md).
 
+Elements Studio runs on Ubuntu 22.04 only. On a newer Ubuntu, run it in a container instead of installing it, see [Run Elements Studio in a container](#run-elements-studio-in-a-container).
+
+### Run Elements Studio in a container
+
+`launch_elements_studio.sh` runs Elements Studio from its release package, unchanged, in an Ubuntu 22.04 container. It needs Docker Engine and a local display.
+
+1. Extract the Elements Studio package, e.g. to `~/FlexivElementsStudio`. Don't run its `setup_FlexivElements.sh`: the container image already has what it installs.
+2. Select the external physics engine, once per package, so that Isaac Sim can connect:
+
+       cd ~/FlexivElementsStudio && bash switch_physics_engine.sh
+
+   Select *External* when prompted.
+3. From this repo, start Elements Studio:
+
+       bash launch_elements_studio.sh ~/FlexivElementsStudio
+
+   The first launch builds the image, which takes a few minutes. Then the Elements Studio window opens; create a simulated robot in it as the setup guide describes.
+
+The container runs as your user and keeps everything in the package folder, so the simulated robots you create persist. It shares this computer's network, so the Flexiv-Isaac Bridge App, RDK and DDK reach the simulated robot just as with a native install. For the same reason, only one Elements Studio can run on a computer at a time. To open a shell in the container instead, e.g. to debug, run `bash launch_elements_studio.sh ~/FlexivElementsStudio shell`; run `bash launch_elements_studio.sh -h` for all options.
+
 
 ## Setup
 

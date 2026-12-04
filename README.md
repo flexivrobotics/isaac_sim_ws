@@ -192,6 +192,14 @@ Drive the robot through RDK, with Remote Mode still on. [tools/rdk/joint_swing.p
 
     <isaac_sim_root_dir>/python.sh tools/rdk/joint_swing.py "Enlight L-123456" --amplitude 6 --cycles 3
 
+To check force control, [tools/rdk/contact_force_check.py](tools/rdk/contact_force_check.py) presses the flange of the robot's first arm on the ground with 10 N, and checks the contact force Elements Studio measures. Run it on a robot without tools:
+
+    <isaac_sim_root_dir>/python.sh tools/rdk/contact_force_check.py "Enlight L-123456"
+
+A MICO Plus's flange can't reach the ground, so it presses on a table instead. Start the app with `env_usd: "examples/assets/mico_plus_table_env.usda"` in `mico_app_config.yaml`, which adds the table below the left flange, and give the check the table's height:
+
+    <isaac_sim_root_dir>/python.sh tools/rdk/contact_force_check.py "MICO Plus-123456" --surface-z 0.312
+
 In Remote Mode, Elements Studio's jogging and free-drive controls are disabled, so drive the robot through RDK, see [Control the simulated robot(s) programmatically](#control-the-simulated-robots-programmatically).
 
 ## After the first run

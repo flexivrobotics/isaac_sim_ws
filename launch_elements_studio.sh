@@ -23,9 +23,9 @@ Usage: $(basename "$0") [OPTIONS] STUDIO_DIR [MODE]
 Run Flexiv Elements Studio in an Ubuntu 22.04 docker container ($IMAGE).
 
 STUDIO_DIR is the FlexivElementsStudio folder of the extracted release package,
-the one that contains run_FlexivElements.sh. It is mounted read-write at the
-same path in the container, because Elements Studio keeps its robots and
-settings in it.
+the one that contains the FlexivElementsStudio executable. It is mounted
+read-write at the same path in the container, because Elements Studio keeps its
+robots and settings in it.
 
 Modes:
   studio        Start Elements Studio (default). A window opens on this
@@ -82,8 +82,10 @@ MODE="${2:-studio}"
 
 # --- sanity checks -----------------------------------------------------
 
-if [ ! -f "$STUDIO_DIR/run_FlexivElements.sh" ]; then
-    echo "No run_FlexivElements.sh in $STUDIO_DIR." >&2
+# Not run_FlexivElements.sh: only setup_FlexivElements.sh, which a container
+# doesn't need, writes it.
+if [ ! -x "$STUDIO_DIR/FlexivElementsStudio" ]; then
+    echo "No FlexivElementsStudio executable in $STUDIO_DIR." >&2
     echo "Pass the FlexivElementsStudio folder of the extracted release package." >&2
     exit 1
 fi

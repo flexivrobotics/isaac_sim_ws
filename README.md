@@ -107,6 +107,12 @@ The setup installs the newest 2.2.x `flexivsimplugin` and `flexivrdk`, for Eleme
 
    A MICO Plus can't reach the ground: start the app with `env_usd: "examples/assets/mico_plus_table_env.usda"` in `mico_app_config.yaml`, which adds a table, and pass its height with `--surface-z 0.312`.
 
+6. **Check the whole setup.** With the robot connected in Elements Studio and the bridge app closed, [tools/check_setup.py](tools/check_setup.py) runs every check above in turn for the robots of a configuration file: the connection, the bridge app's connection and calibration, a fault check, the swing, the contact check, streamed joint commands through [tools/rdk/stream_check.py](tools/rdk/stream_check.py), and a restart of the bridge app. It prints one `PASS`, `FAIL` or `WARN` line per step, and exits 0 when none failed:
+
+       <isaac_sim_root_dir>/python.sh tools/check_setup.py --config examples/single_arm_app_config.yaml
+
+   It moves the robot: keep its workspace clear. A robot whose flange can't reach the ground takes `--no-contact`, or `--surface-z` with a table in its environment.
+
 To restart, start the bridge app before the robot. To restart only the bridge app, close it, toggle off *Connect* in Elements Studio (under *CHANGE CONNECTION*), start the app, and toggle *Connect* back on. You can also restart the app with the robot left connected: the robot syncs with it, but may raise soft errors to clear in Elements Studio.
 
 ## Robot calibration
@@ -162,6 +168,6 @@ In Remote Mode, Elements Studio's jogging and free-drive controls are disabled.
 | `assets/`       | [Flexiv Sim Assets](https://github.com/flexivrobotics/flexiv_sim_assets), a submodule: robot and gripper USDs in `usd/`, kinematics templates |
 | `examples/`     | The Flexiv-Isaac Bridge App, its configuration files, the follow-target example and its environments                                          |
 | `flexiv_isaac/` | The Python package the examples import. Its `pick_place` and `stacking` tasks don't work yet.                                                 |
-| `tools/`        | Connection check, RDK examples, calibrated USD export                                                                                         |
+| `tools/`        | Connection check, setup check, RDK examples, calibrated USD export                                                                            |
 
 The submodule is pinned to the Flexiv Sim Assets release this repo is tested with. To try another, point a robot's `usd` in the configuration file at a checkout of it.

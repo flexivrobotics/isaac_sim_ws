@@ -23,6 +23,7 @@ When something fails, start from the README's troubleshooting table. The bridge 
     <isaac_sim_root_dir>/python.sh tools/check_sim_plugin_connection.py "<serial>"
     <isaac_sim_root_dir>/python.sh examples/flexiv_isaac_bridge_app.py --config examples/<config>.yaml
     <isaac_sim_root_dir>/python.sh tools/rdk/joint_swing.py "<serial>"
+    <isaac_sim_root_dir>/python.sh tools/check_setup.py --config examples/<config>.yaml   # every check, the bridge app closed
 
 The shell scripts, the bridge app and the tools take `-h`. The first Isaac Sim start compiles shaders for several minutes with the window frozen; don't kill it.
 

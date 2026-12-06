@@ -15,11 +15,13 @@ Then follow the README's quick start, and check each step before the next: `tool
 ## Commands
 
     bash setup_ws.sh <isaac_sim_root_dir>                     # native; in the container: bash setup_ws.sh
+    bash launch_elements_studio.sh <package_dir>              # Elements Studio in a container, on Ubuntu newer than 22.04
     bash launch_isaac_sim.sh shell                            # Isaac Sim container, repo at /workspace (read-only)
     <isaac_sim_root_dir>/python.sh examples/follow_target_with_rmpflow.py           # needs no Elements Studio
     <isaac_sim_root_dir>/python.sh tools/check_sim_plugin_connection.py "<serial>"
     <isaac_sim_root_dir>/python.sh examples/flexiv_isaac_bridge_app.py --config examples/<config>.yaml
     <isaac_sim_root_dir>/python.sh tools/rdk/joint_swing.py "<serial>" --amplitude 6 --cycles 3
+    <isaac_sim_root_dir>/python.sh tools/rdk/contact_force_check.py --help
 
 The first Isaac Sim start compiles shaders for several minutes with the window frozen. Don't kill it.
 

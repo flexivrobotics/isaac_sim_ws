@@ -39,7 +39,17 @@ More: [single robot polish](https://github.com/user-attachments/assets/a0c39e70-
 
 ## Prerequisites
 
-Install Flexiv Elements Studio v3.11.x and create a simulated robot, following [Flexiv Elements Studio Setup](https://github.com/flexivrobotics/flexiv_sim_plugin/blob/v1.x/docs/elements_studio_setup.md).
+Install Flexiv Elements Studio v3.11.x and create a simulated robot, following [Flexiv Elements Studio Setup](https://github.com/flexivrobotics/flexiv_sim_plugin/blob/v1.x/docs/elements_studio_setup.md). Elements Studio runs on Ubuntu 22.04 only; on a newer Ubuntu, run it in a container.
+
+### Run Elements Studio in a container
+
+`launch_elements_studio.sh` runs an unchanged Elements Studio release package in an Ubuntu 22.04 container. It needs Docker Engine and a local display.
+
+1. Extract the package, e.g. to `~/FlexivElementsStudio`. Don't run its `setup_FlexivElements.sh`; the image already has what it installs.
+2. Select the external physics engine, once per package: run `cd ~/FlexivElementsStudio && bash switch_physics_engine.sh`, and pick *External*.
+3. From this repo, run `bash launch_elements_studio.sh ~/FlexivElementsStudio`. The first launch builds the image, in a few minutes.
+
+The simulated robots you create persist in the package folder. The container shares this computer's network, so only one Elements Studio runs per computer. Run `bash launch_elements_studio.sh -h` for its other options, such as a shell.
 
 ## Setup
 

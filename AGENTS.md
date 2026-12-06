@@ -29,7 +29,7 @@ The shell scripts, the bridge app and the tools take `-h`. The first Isaac Sim s
 ## Changing code
 
 * `assets/` is the Flexiv Sim Assets submodule, pinned to a release. **Never edit it.** A model fix goes to that repo; here, only move the pin.
-* `setup_ws.sh` pins the `flexivsimplugin` and `flexivrdk` release lines to this branch's Elements Studio. Change them only with the README's compatibility table.
+* `COMPATIBLE_SIM_PLUGIN_VER` and `COMPATIBLE_RDK_VER` in `examples/flexiv_isaac_bridge_app.py` pin the `flexivsimplugin` and `flexivrdk` release lines to this branch's Elements Studio, and `setup_ws.sh` installs from them. Change them only with the README's compatibility table.
 * Keep the README and this file in step with any change to a command, flag or configuration key.
-* The only automated test is the calibration check that `.github/workflows/calibration-verify.yml` runs. It needs no Isaac Sim: run it locally as the workflow does. Everything else needs Isaac Sim, and the bridge app also a person with Elements Studio: say which commands you ran.
+* The automated tests are the ones `.github/workflows/` runs. They need no Isaac Sim: run them locally as the workflows do. Everything else needs Isaac Sim, and the bridge app also a person with Elements Studio: say which commands you ran.
 * Branches: `feature/<name>` or `fix/<name>`, from the line's `vX.x` branch. Never commit a real robot serial number.

@@ -1,0 +1,30 @@
+#usda 1.0
+(
+    doc = """The empty environment, with a table for a MICO Plus at the origin to touch: a block
+    whose top, 0.312 m above the ground, is right below the left arm's flange at its home pose.
+    A MICO Plus's flange can't reach the ground in front of it, so tools/rdk/contact_force_check.py
+    presses on the table instead, with --surface-z 0.312. The table is a static collider with the
+    ground's contact material, /World/PhysicsMaterial."""
+    defaultPrim = "World"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "World" (
+    prepend references = @./empty_env.usd@
+)
+{
+    def Cube "Table" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        double size = 1
+        rel material:binding:physics = </World/PhysicsMaterial> (
+            bindMaterialAs = "weakerThanDescendants"
+        )
+        color3f[] primvars:displayColor = [(0.55, 0.45, 0.35)]
+        double3 xformOp:translate = (0.401, 0.145, 0.156)
+        double3 xformOp:scale = (0.15, 0.15, 0.312)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+}

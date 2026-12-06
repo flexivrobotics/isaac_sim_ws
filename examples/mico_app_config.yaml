@@ -65,6 +65,9 @@ robots:
 
 # Empty environment (ground plane only), so a robot at the origin sits correctly on the floor.
 env_usd: "examples/assets/empty_env.usd"
+# For the contact check of tools/rdk/contact_force_check.py on a MICO Plus, use
+# "examples/assets/mico_plus_table_env.usda" instead: the empty environment with a table below
+# the left flange, which can't reach the ground. Remove the tools for the check.
 
 # Enable GPU dynamics. Use this argument if any object in the scene requires GPU for dynamics computation.
 # For example, deformable body material and SDF mesh collider.

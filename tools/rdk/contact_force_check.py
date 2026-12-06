@@ -21,6 +21,8 @@
 # first. Enable Remote Mode in Elements Studio first, then run, e.g.
 #   python3 contact_force_check.py "Enlight L-123456" --force 10
 #   python3 contact_force_check.py "MICO Plus-123456" --surface-z 0.312
+# For a MICO Plus, start the bridge app with examples/assets/mico_plus_table_env.usda as
+# env_usd: the empty environment with a 0.312 m table below the left flange.
 
 import sys
 import time

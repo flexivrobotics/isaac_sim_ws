@@ -89,6 +89,12 @@ The setup installs the newest 2.2.x `flexivsimplugin` and `flexivrdk`, for Eleme
 
        <isaac_sim_root_dir>/python.sh tools/rdk/joint_swing.py "Enlight L-123456" --amplitude 6 --cycles 3
 
+   [tools/rdk/contact_force_check.py](tools/rdk/contact_force_check.py) presses the first arm's flange of a robot without tools on the ground with 10 N, and checks the force Elements Studio measures:
+
+       <isaac_sim_root_dir>/python.sh tools/rdk/contact_force_check.py "Enlight L-123456"
+
+   A MICO Plus can't reach the ground: start the app with `env_usd: "examples/assets/mico_plus_table_env.usda"` in `mico_app_config.yaml`, which adds a table, and pass its height with `--surface-z 0.312`.
+
 To restart, start the bridge app before the robot. To restart only the bridge app, close it, toggle off *Connect* in Elements Studio (under *CHANGE CONNECTION*), start the app, and toggle *Connect* back on.
 
 ## Robot calibration

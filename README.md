@@ -82,7 +82,7 @@ In a clone without the submodule, `setup_ws.sh` fetches it, or `launch_isaac_sim
 
 The commands below run from the root of this repo, with `<isaac_sim_root_dir>` standing for `~/isaacsim` (Option A) or `/isaac-sim` (Option B).
 
-The setup installs the newest 2.2.x `flexivsimplugin` and `flexivrdk`, for Elements Studio v3E.2, so re-running it picks up their bug fixes. Pin a version with `--plugin-version` or `--rdk-version`; run `bash setup_ws.sh -h` for all options.
+The setup installs the newest 2.2.x `flexivsimplugin`, 2.2.1 or later, and `flexivrdk`, for Elements Studio v3E.2, so re-running it picks up their bug fixes. Pin a version with `--plugin-version` or `--rdk-version`; run `bash setup_ws.sh -h` for all options.
 
 ## Quick start
 
@@ -133,6 +133,15 @@ Each robot needs its own Elements Studio, so its own computer. `examples/multi_r
 1. Connect a second computer to this one by a **wired** link, either directly with IPv4 set to "Shared to other computers", or through one router. Check that each pings the other.
 2. Install Elements Studio on the second computer and create a simulated robot there.
 3. Set each robot's `serial_number` in `multi_robot_app_config.yaml`, start the bridge app with it, then start each robot. Each one moves slightly in Isaac Sim when it connects.
+
+## Joint motors with Elements Studio
+
+Elements Studio simulates the motor of each Flexiv joint itself, and sends the torque of the spring and damper between that motor and the link. So the app changes two things for the robot's joints, and prints them at startup:
+
+- **Armature.** Each joint of a Flexiv Sim Assets model has an armature, the inertia of its motor reflected through the gear, which is the right physics when your own code drives the robot. Elements Studio simulates that inertia, so the app sets the armature of these joints to 0, and the motor's inertia is counted once.
+- **Damper.** Elements Studio computes each torque from the joint's state at the start of the physics step. The app applies the damper part of it implicitly, at the end of the step, through each joint's drive, which ensures stability on the light wrist links. At rest and in steady motion the robot gets exactly the torque Elements Studio sends.
+
+To leave a joint as it is, e.g. one Elements Studio simulates no motor for, list it in the robot's `keep_armature_joints`, e.g. `keep_armature_joints: ["joint7"]`.
 
 ## Control and record the robots
 

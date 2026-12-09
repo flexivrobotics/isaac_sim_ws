@@ -27,7 +27,7 @@ Options:
   -v, --plugin-version VER  Install exactly this flexivsimplugin version. By
                             default, the newest patch release in the line of
                             the COMPATIBLE_SIM_PLUGIN_VER the bridge app pins,
-                            e.g. 1.3.x for 1.3.1, and no older than it, is
+                            e.g. 1.4.x for 1.4.0, and no older than it, is
                             installed.
   -r, --rdk-version VER     Install exactly this flexivrdk version. By default,
                             the newest release in the COMPATIBLE_RDK_VER line
@@ -59,7 +59,7 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         -v|--plugin-version)
             if [ "$#" -lt 2 ]; then
-                echo "Error: $1 needs a version, e.g. $1 1.3.0" >&2
+                echo "Error: $1 needs a version, e.g. $1 1.4.0" >&2
                 exit 1
             fi
             PLUGIN_VER="$2"; shift 2 ;;
@@ -144,7 +144,7 @@ release_line() {
 if [ -n "$PLUGIN_VER" ]; then
     PLUGIN_SPEC="flexivsimplugin==$PLUGIN_VER"
 else
-    # The oldest compatible release, e.g. 1.3.1, or a later one in its line, 1.3.x
+    # The oldest compatible release, e.g. 1.4.0, or a later one in its line, 1.4.x
     PLUGIN_OLDEST=$(release_line COMPATIBLE_SIM_PLUGIN_VER)
     PLUGIN_SPEC="flexivsimplugin>=$PLUGIN_OLDEST,==${PLUGIN_OLDEST%.*}.*"
 fi

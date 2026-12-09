@@ -11,10 +11,10 @@
 APP_VERSION = "1.5.0"
 
 # Oldest compatible flexivsimplugin release, in the line of Elements Studio
-# v3.11.x. Any later patch release in its line works too, e.g. 1.3.2, so plugin
-# fixes need no new release of this app. 1.3.1 keeps each robot in step with
+# v3.11.x. Any later patch release in its line works too, e.g. 1.4.1, so plugin
+# fixes need no new release of this app. 1.4.0 keeps each robot in step with
 # Elements Studio after this app restarts.
-COMPATIBLE_SIM_PLUGIN_VER = "1.3.1"
+COMPATIBLE_SIM_PLUGIN_VER = "1.4.0"
 
 # Compatible flexivrdk release line, for pulling each robot's calibration: the
 # one of Elements Studio v3.11.x

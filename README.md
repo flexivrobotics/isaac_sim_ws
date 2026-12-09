@@ -84,7 +84,7 @@ In a clone without the submodule, `setup_ws.sh` fetches it, or `launch_isaac_sim
 
 The commands below run from the root of this repo, with `<isaac_sim_root_dir>` standing for `~/isaacsim` (Option A) or `/isaac-sim` (Option B).
 
-The setup installs the newest 1.3.x `flexivsimplugin`, 1.3.1 or later, and 1.9.x `flexivrdk`, so re-running it picks up their bug fixes. RDK 1.9.4.1 is for Elements Studio v3.11.3 and v3.11.4; for v3.11.2, run the setup with `--rdk-version 1.9.3`. Pin a plugin version with `--plugin-version`; run `bash setup_ws.sh -h` for all options.
+The setup installs the newest 1.4.x `flexivsimplugin`, 1.4.0 or later, and 1.9.x `flexivrdk`, so re-running it picks up their bug fixes. RDK 1.9.4.1 is for Elements Studio v3.11.3 and v3.11.4; for v3.11.2, run the setup with `--rdk-version 1.9.3`. Pin a plugin version with `--plugin-version`; run `bash setup_ws.sh -h` for all options.
 
 ## Quick start
 

@@ -10,15 +10,18 @@
 # App version
 APP_VERSION = "1.5.0"
 
-# Compatible flexivsimplugin release line, the one of Elements Studio v3.11.x:
-# any patch release in it works, so plugin fixes need no new release of this app
-COMPATIBLE_SIM_PLUGIN_VER = "1.3"
+# Oldest compatible flexivsimplugin release, in the line of Elements Studio
+# v3.11.x. Any later patch release in its line works too, e.g. 1.3.2, so plugin
+# fixes need no new release of this app. 1.3.1 keeps each robot in step with
+# Elements Studio after this app restarts.
+COMPATIBLE_SIM_PLUGIN_VER = "1.3.1"
 
 # Compatible flexivrdk release line, for pulling each robot's calibration: the
 # one of Elements Studio v3.11.x
 COMPATIBLE_RDK_VER = "1.9"
 
 import os
+import re
 import sys
 import yaml
 import logging
@@ -38,14 +41,32 @@ sys.path.insert(0, REPO_DIR)
 # Middleware plugin for connecting to Flexiv Elements Studio
 import flexivsimplugin
 
-# Check version. A plugin outside the COMPATIBLE_SIM_PLUGIN_VER line is warned
-# about rather than fatal so the app can run against in-development plugin
-# builds. Tighten to a hard failure once the plugin version is stable.
-if flexivsimplugin.__version__.split(".")[:2] != COMPATIBLE_SIM_PLUGIN_VER.split("."):
+
+def release_numbers(version: str) -> List[int]:
+    """The numbers a version starts with, e.g. [2, 2, 1, 1] for 2.2.1.1, or [2, 3, 0] for 2.3.0rc1."""
+    return [int(n) for n in re.match(r"\d+(?:\.\d+)*", version).group().split(".")]
+
+
+def is_compatible_plugin(version: str) -> bool:
+    """Whether a flexivsimplugin version is COMPATIBLE_SIM_PLUGIN_VER or a later release in its line.
+
+    Params:
+        version: The version, e.g. 2.2.1, or 2.2.1.1 for a candidate on the PyPI test server.
+    """
+    found, oldest = release_numbers(version), release_numbers(COMPATIBLE_SIM_PLUGIN_VER)
+    return found[:2] == oldest[:2] and found >= oldest
+
+
+# Check version. A plugin outside COMPATIBLE_SIM_PLUGIN_VER is warned about
+# rather than fatal so the app can run against in-development plugin builds.
+# Tighten to a hard failure once the plugin version is stable.
+if not is_compatible_plugin(flexivsimplugin.__version__):
     print(
-        f"WARNING: this app targets flexivsimplugin {COMPATIBLE_SIM_PLUGIN_VER}.x, "
-        f"but found {flexivsimplugin.__version__}. Continuing anyway; behavior may "
-        f"differ if the plugin API has changed.",
+        f"WARNING: this app needs flexivsimplugin {COMPATIBLE_SIM_PLUGIN_VER} or a later "
+        f"{'.'.join(COMPATIBLE_SIM_PLUGIN_VER.split('.')[:2])}.x release, but found "
+        f"{flexivsimplugin.__version__}. Continuing anyway; an older release can leave a robot "
+        f"a step behind Elements Studio after this app restarts, and another line may not "
+        f"match Elements Studio's messages.",
         file=sys.stderr,
     )
 
@@ -85,6 +106,11 @@ PHYSICS_FREQ = 2000.0
 # in cyclic synchronous velocity mode, e.g. an external axis on Elements Studio v3.11.x. A drive's
 # velocity loop is stiff: the external axis holds its pose under load within a fraction of a degree.
 VELOCITY_DRIVE_DAMPING = 1.0e4
+
+# Damper [Nm*s/rad] that the app applies implicitly to the joints whose motor and spring Elements
+# Studio simulates, see FlexivSerial.apply_torques(): the damping of the joint spring Elements
+# Studio simulates.
+MOTOR_LINK_DAMPING = 2.0
 
 # Number of digital output ports in a sim command (sim_plugin::kIOPorts, not exposed in Python)
 SIM_PLUGIN_IO_PORTS = 16
@@ -354,6 +380,12 @@ class BridgeRunner(object):
             if not tools:
                 self._logger.info("No tool configured; gripper control is not enabled")
 
+            # The joints whose motor and spring Elements Studio simulates, see
+            # controller_motor_joints()
+            motor_joints = controller_motor_joints(
+                serial_num, joint_names, controllers_cfg, r.get("keep_armature_joints")
+            )
+
             # Add robot to stage
             robot = self._world.scene.add(
                 FlexivSerial(
@@ -365,6 +397,8 @@ class BridgeRunner(object):
                     grippers=[g.instance for g in grippers],
                     has_ft_sensor=has_ft_sensor,
                     joint_names=joint_names,
+                    controller_motor_joints=motor_joints,
+                    motor_link_damping=MOTOR_LINK_DAMPING,
                 )
             )
 
@@ -441,6 +475,12 @@ class BridgeRunner(object):
 
         # Reset world once, which also initializes the robots
         self._world.reset()
+        for robot in self._robots:
+            self._logger.info(
+                f"Robot [{robot.name}] joints whose motor Elements Studio simulates, with no "
+                f"armature and an implicit damper of {MOTOR_LINK_DAMPING} Nm*s/rad: "
+                f"{robot.instance.controller_motor_joints}"
+            )
 
         # Initialize cameras
         for cam in self._cameras:
@@ -806,6 +846,46 @@ class BridgeRunner(object):
                 gripper.status = GripperStatus.INIT
         if n is not None:
             self._logger.info(f"Calibrated robot [{robot.name}]: {n} values of its USD overridden")
+
+
+def controller_motor_joints(
+    serial_num: str, joint_names: List[str], controllers_cfg: List[Dict], keep: Optional[List[str]]
+) -> List[str]:
+    """
+    The joints of a robot whose motor and spring Elements Studio simulates: those its controllers
+    drive by torque, except the robot's `keep_armature_joints`.
+
+    Elements Studio simulates each Flexiv joint as a motor and a spring: it integrates the motor,
+    the motor's reflected inertia included, and sends the torque of the spring and its damper. The
+    robot models carry that inertia too, as each joint's armature, for simulations without
+    Elements Studio, so FlexivSerial sets it to 0, and applies the damper implicitly. Studio
+    commands every Flexiv joint by torque, and a joint on a servo drive, which it simulates no
+    motor for, by velocity, as `velocity_joints` says. So the joints it drives by torque are those
+    it simulates a motor for. `keep_armature_joints` lists any that are not.
+
+    Params:
+        serial_num (str): The robot's serial number, for the error message.
+        joint_names (List[str]): The robot's joints.
+        controllers_cfg (List[Dict]): Its controllers' configs, each with its `joints` and any
+            `velocity_joints`. Each joint is driven by the first controller that lists it.
+        keep (Optional[List[str]]): The robot's `keep_armature_joints`.
+
+    Return:
+        List[str]: Joint names.
+    """
+    keep = list(keep or [])
+    unknown = [j for j in keep if j not in joint_names]
+    if unknown:
+        raise ValueError(f"Robot [{serial_num}] keep_armature_joints names joints it does not have: {unknown}")
+    driven, torque = set(), []
+    for c in controllers_cfg:
+        for j in c["joints"]:
+            if j in driven:
+                continue
+            driven.add(j)
+            if j not in (c.get("velocity_joints") or []):
+                torque.append(j)
+    return [j for j in joint_names if j in torque and j not in keep]
 
 
 def resolve_usd_paths(config):

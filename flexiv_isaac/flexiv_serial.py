@@ -221,7 +221,19 @@ class FlexivSerial(Robot):
             out of the robot joints.
         has_ft_sensor (bool): Whether this model carries a wrist 6-DoF force-torque sensor (the "s"
             variants, e.g. Rizon 4s / Rizon 10s). When True, wrist_wrench reports a simulated reading.
+        controller_motor_joints (Optional[List[str]]): Robot joints whose motor and spring the
+            controller simulates itself, as Elements Studio does for Flexiv joints: it integrates
+            the motor, the motor's reflected inertia included, and commands the torque of the spring
+            and damper between motor and link. initialize() sets their armature, which the USD
+            carries for simulations without such a controller, to 0, so the motor's inertia is
+            counted once. A joint with a spring joint, "<joint>_spring", is left as it is: the USD
+            holds its motor and spring.
+        motor_link_damping (float): In effort mode, the damper of those joints' commanded torque
+            [Nm*s/rad or N*s/m], applied implicitly; 0 for none. See apply_torques().
     """
+
+    # The suffix of the spring joint of a joint whose motor and spring the USD holds
+    _SPRING_SUFFIX = "_spring"
 
     # Fixed sensing joint of the wrist force-torque sensor, present only in the "s" model USDs.
     # link7 is split into link7_proximal and link7_distal at the sensor plane, joined by this
@@ -243,10 +255,18 @@ class FlexivSerial(Robot):
         grippers: Optional[List[Gripper]] = None,
         joint_names: Optional[List[str]] = None,
         tool_prim_paths: Optional[List[str]] = None,
+        controller_motor_joints: Optional[List[str]] = None,
+        motor_link_damping: float = 0.0,
     ) -> None:
         self._grippers = ([gripper] if gripper is not None else []) + list(grippers or [])
         self._default_kps = None
         self._default_kds = None
+        self._controller_motor_joints = list(controller_motor_joints or [])
+        self._motor_link_damping = float(motor_link_damping)
+        # Articulation DoF indices of the joints whose motor the controller simulates, resolved in
+        # initialize(), and whether apply_torques() applies the damper to them
+        self._controller_motor_indices = np.array([], dtype=int)
+        self._damped = False
         self._end_effector = None
         self._logger = logging.getLogger("flexiv." + name)
 
@@ -261,6 +281,9 @@ class FlexivSerial(Robot):
                 f"arm_dof={arm_dof}, but the robot has {len(self._joint_names)} joints: "
                 f"{self._joint_names}"
             )
+        unknown = [n for n in self._controller_motor_joints if n not in self._joint_names]
+        if unknown:
+            raise ValueError(f"controller_motor_joints {unknown} are not robot joints {self._joint_names}")
         self._arm_dof = len(self._joint_names)
         # Articulation DoF index of each robot joint, resolved in initialize()
         self._joint_indices = None
@@ -394,8 +417,34 @@ class FlexivSerial(Robot):
             mode, joint_indices=self._joint_indices
         )
 
+        # In effort mode, the damper of the controller's torque on its motor joints, as a drive
+        # with no stiffness, which PhysX integrates implicitly; see apply_torques()
+        # apply_torques() leaves a velocity target behind, which a position drive would follow
+        indices = self._controller_motor_indices
+        if self._damped:
+            self._articulation_view.set_joint_velocity_targets(
+                np.zeros((1, len(indices))), joint_indices=indices
+            )
+        self._damped = mode == "effort" and self._motor_link_damping > 0.0 and len(indices) > 0
+        if self._damped:
+            self._articulation_view.set_gains(
+                kds=np.full((1, len(indices)), self._motor_link_damping), joint_indices=indices
+            )
+
         self._logger.info(f"Control mode switched to [{mode}]")
         return
+
+    @property
+    def controller_motor_joints(self) -> List[str]:
+        """
+        Robot joints whose motor the controller simulates, see the class docstring. Known once the
+        robot is initialized.
+
+        Return:
+            List[str]: Joint names.
+        """
+        names = list(self.dof_names) if len(self._controller_motor_indices) else []
+        return [names[i] for i in self._controller_motor_indices]
 
     @property
     def end_effector(self):
@@ -561,11 +610,23 @@ class FlexivSerial(Robot):
         """
         Apply desired torques to all robot joints, gripper excluded.
 
+        On the controller's motor joints in effort mode, the damper of the commanded torque is
+        applied implicitly: their drive has motor_link_damping and no stiffness, and targets the
+        velocity the step starts from. The joint then gets the commanded torque at the start of the
+        step, and the damper on the velocity's change over the step, which PhysX takes at the
+        step's end. Elements Studio computes each joint's torque from the state at the start of the
+        step, its damper included; on a light link, like the flange behind joint 7, this ensures
+        stability.
+
         Params:
             tau_d (List[float]): Desired joint torques.
         """
         # Apply only to robot joints, leave out gripper joints, which are controlled by gripper controller
         self.set_joint_efforts(tau_d, joint_indices=self._joint_indices)
+        if self._damped:
+            indices = self._controller_motor_indices
+            velocities = self._articulation_view.get_joint_velocities(joint_indices=indices)
+            self._articulation_view.set_joint_velocity_targets(velocities, joint_indices=indices)
         return
 
     def teleport_to(self, q_d: List[float]) -> None:
@@ -667,6 +728,21 @@ class FlexivSerial(Robot):
         # Save default gains because calling _articulation_view.switch_control_mode() will change _articulation_view._default_kps,
         # which makes switching control mode from "effort" back to "position" not possible
         self._default_kps, self._default_kds = self._articulation_view.get_gains()
+
+        # The joints whose motor the controller simulates carry no armature, but one with a spring
+        # joint. A reset reloads the USD's armature, and calls this again.
+        dof_names = list(self.dof_names)
+        self._controller_motor_indices = np.array(
+            [self.get_dof_index(n) for n in self._controller_motor_joints
+             if n + self._SPRING_SUFFIX not in dof_names],
+            dtype=int,
+        )
+        self._damped = False
+        if len(self._controller_motor_indices):
+            self._articulation_view.set_armatures(
+                np.zeros((1, len(self._controller_motor_indices))),
+                joint_indices=self._controller_motor_indices,
+            )
         return
 
     def _gripper_dof_names(self, gripper: Gripper) -> List[str]:

@@ -8,7 +8,7 @@
 #
 
 # App version
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 
 # Oldest compatible flexivsimplugin release, in the line of Elements Studio
 # v3.11.x. Any later patch release in its line works too, e.g. 1.4.1, so plugin

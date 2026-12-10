@@ -33,6 +33,9 @@ robots:
     # tool:
     #   usd: "assets/usd/grippers/grav/grav.usda"
     #   prim_name: "grav"
+    # Optional: joints Elements Studio simulates no motor for, which keep their armature and take
+    # its commands as they are; see the README's "Joint motors with Elements Studio".
+    # keep_armature_joints: ["joint7"]
 
   # More robots ...
 
